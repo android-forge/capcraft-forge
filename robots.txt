@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://android-forge.github.io/capcraft-forge/sitemap.xml
