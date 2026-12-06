@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/praveenkrishna16n-sys/capcraft-forge/releases/latest"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="60"></a>
+  <a href="https://github.com/android-forge/capcraft-forge/releases/latest"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="60"></a>
 </p>
 
 <p align="center">
@@ -25,7 +25,7 @@
   <img alt="Target: Android 16 (API 36)" src="https://img.shields.io/badge/target-Android%2016%20%28API%2036%29-blue?style=flat">
   <img alt="License: AGPL-3.0-or-later" src="https://img.shields.io/badge/license-AGPL--3.0--or--later-blue?style=flat">
   <img alt="Status: beta" src="https://img.shields.io/badge/status-beta-lightblue?style=flat">
-  <a href="https://github.com/praveenkrishna16n-sys/capcraft-forge/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/praveenkrishna16n-sys/capcraft-forge?style=flat&label=release"></a>
+  <a href="https://github.com/android-forge/capcraft-forge/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/android-forge/capcraft-forge?style=flat&label=release"></a>
 </p>
 
 <p align="center">
@@ -70,10 +70,14 @@ or endorsed by the ArtCraft Team.
 
 ## Get the app
 
-1. On your phone, open the [latest release](https://github.com/praveenkrishna16n-sys/capcraft-forge/releases/latest)
+1. On your phone, open the [latest release](https://github.com/android-forge/capcraft-forge/releases/latest)
    and download `capcraft-forge-<version>.apk`.
 2. Open it, and allow your browser or file manager to install apps when Android asks.
 3. That's all: there is no account to make.
+
+To get updates without checking by hand, add it to [Obtainium](https://obtainium.imranr.dev/):
+[add CapCraft Forge to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/android-forge/capcraft-forge)
+on your phone, or paste `https://github.com/android-forge/capcraft-forge` into Obtainium's **Add app**.
 
 It needs **Android 10 or newer** on a **64-bit ARM** phone (nearly every phone made since 2017). The app is about 45 MB;
 the models for cutouts, depth and speech are downloaded the first time each is used, so you only fetch what you use.
@@ -286,7 +290,7 @@ Build time dependencies:
 
 ## Reporting problems and helping
 
-- **Something wrong?** [Open an issue](https://github.com/praveenkrishna16n-sys/capcraft-forge/issues) with your phone's
+- **Something wrong?** [Open an issue](https://github.com/android-forge/capcraft-forge/issues) with your phone's
   model, its Android version, the app's version (Me › About CapCraft Forge) and the steps that show it. A screen recording helps.
 - **An idea?** Open an issue too; [Still to do](#still-to-do) lists what is planned already.
 - **Code?** Pull requests are welcome. Keep each to one change, say how you tested it on a phone, and keep your commits

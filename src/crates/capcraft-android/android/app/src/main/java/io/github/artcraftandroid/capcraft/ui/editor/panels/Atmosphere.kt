@@ -1,5 +1,6 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.common.Pill
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -732,7 +733,7 @@ fun AtmospherePanel(vm: EditorViewModel) {
                     // one setting at a time: how strong, how big, which way turned, and where on each axis
                     var setting by remember { mutableStateOf("Strength") }
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("Strength", "Scale", "Rotate", "X axis", "Y axis").forEach { name -> Choice(name, name == setting) { setting = name } }
+                        listOf("Strength", "Scale", "Rotate", "X axis", "Y axis").forEach { name -> Pill(name, name == setting) { setting = name } }
                     }
                     val id = Trying.id!!
                     val now = remember(id, vm.timeline?.revision) { vm.clipJson(id) }
@@ -771,7 +772,7 @@ fun AtmospherePanel(vm: EditorViewModel) {
                         val tintName = remember(Trying.id) { OverlayFolders.tint(context) }
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             (TINTS.map { it.name } + "Original").forEach { name ->
-                                Choice(name, name == tintName) {
+                                Pill(name, name == tintName) {
                                     OverlayFolders.setTint(context, name)
                                     again()
                                 }
@@ -791,8 +792,8 @@ fun AtmospherePanel(vm: EditorViewModel) {
                         }
                     }
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Choice("Animate", false) {
-                            val overlay = vm.clip(id) ?: return@Choice
+                        Pill("Animate", false) {
+                            val overlay = vm.clip(id) ?: return@Pill
                             val length = overlay.durationUs.coerceAtLeast(1).toDouble()
                             val keys = JSONArray()
                             listOf(
@@ -806,32 +807,32 @@ fun AtmospherePanel(vm: EditorViewModel) {
                             vm.command(JSONObject().put("op", "batch").put("commands", keys), "atmosphere-motion")
                             vm.message = "Added a gentle drift animation over ${(length / 1_000_000.0).toInt().coerceAtLeast(1)} seconds"
                         }
-                        Choice("Mirror", false) {
-                            val id = Trying.id ?: return@Choice
+                        Pill("Mirror", false) {
+                            val id = Trying.id ?: return@Pill
                             val now = vm.clipJson(id)?.optBoolean("flipH") ?: false
                             vm.patch(id, JSONObject().put("flipH", !now))
                         }
-                        Choice("Flip", false) {
+                        Pill("Flip", false) {
                             // upside down, about the other axis
-                            val id = Trying.id ?: return@Choice
+                            val id = Trying.id ?: return@Pill
                             val now = vm.clipJson(id)?.optBoolean("flipV") ?: false
                             vm.patch(id, JSONObject().put("flipV", !now))
                         }
                         val light = Trying.file?.takeIf { presetFor(it.category).light }
                         if (light != null && clip != null) {
                             var deep by remember { mutableStateOf(OverlayFolders.depth(context)) }
-                            Choice(if (deep) "3D light" else "2D light", deep) {
+                            Pill(if (deep) "3D light" else "2D light", deep) {
                                 deep = !deep
                                 OverlayFolders.setDepth(context, deep)
                                 // laid again the new way: the shadow cast, or taken away
                                 if (!Trying.busy) scope.launch { lay(vm, context, clip, light) }
                             }
                         }
-                        Choice(if (finding != null) "Finding people ${finding}" else "Behind people", front) {
-                            val s = vm.session ?: return@Choice
-                            val c = clip ?: return@Choice
-                            if (finding != null) return@Choice
-                            val over = Trying.id ?: return@Choice
+                        Pill(if (finding != null) "Finding people ${finding}" else "Behind people", front) {
+                            val s = vm.session ?: return@Pill
+                            val c = clip ?: return@Pill
+                            if (finding != null) return@Pill
+                            val over = Trying.id ?: return@Pill
                             val body = bodyOf(vm, c.id)
                             when {
                                 // the people are cut out already, for their light or an effect: one or the other goes to the front
@@ -849,7 +850,7 @@ fun AtmospherePanel(vm: EditorViewModel) {
                             }
                         }
                         Spacer(Modifier.weight(1f))
-                        Choice("Keep", false) {
+                        Pill("Keep", false) {
                             // the next one goes over this one rather than in its place
                             Trying.id = null
                             Trying.warm = null
@@ -898,13 +899,6 @@ fun AtmospherePanel(vm: EditorViewModel) {
     }
 }
 
-@Composable
-private fun Choice(label: String, on: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier.height(32.dp).clip(RoundedCornerShape(16.dp)).background(if (on) Palette.Accent else Color(0xFF3A3A3A)).clickable(onClick = onClick).padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center,
-    ) { Text(label, style = Type.Small.copy(fontSize = 13.sp, color = if (on) Palette.OnAccent else Palette.Text)) }
-}
 
 @Composable
 private fun Thumb(file: OverlayFile, on: Boolean, busy: Boolean, favorite: Boolean, onFavorite: () -> Unit, onClick: () -> Unit) {

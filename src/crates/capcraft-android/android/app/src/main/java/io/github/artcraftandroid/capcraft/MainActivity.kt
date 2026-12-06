@@ -1,5 +1,13 @@
 package io.github.artcraftandroid.capcraft
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalContext
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -76,6 +84,7 @@ class MainActivity : ComponentActivity() {
         intent ?: return emptyList()
         return when (intent.action) {
             Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+            Intent.ACTION_VIEW, Intent.ACTION_EDIT -> listOfNotNull(intent.data)
             Intent.ACTION_SEND_MULTIPLE ->
                 IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
             else -> emptyList()
@@ -87,6 +96,7 @@ class MainActivity : ComponentActivity() {
 private fun App(shared: List<Uri>, consumeShared: () -> Unit, start: String?, consumeStart: () -> Unit) {
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     Box(Modifier.fillMaxSize()) {
+        CrashReportDialog()
         when (val s = screen) {
             Screen.Home -> HomeScreen(
                 shared = shared,
@@ -118,4 +128,41 @@ private fun Failed(message: String) {
     Box(Modifier.fillMaxSize().background(Palette.Black), contentAlignment = Alignment.Center) {
         Text("The editor could not start: $message", style = Type.Body)
     }
+}
+
+/** The last crash, offered once: copy it, report it on GitHub, or let it go. */
+@Composable
+private fun CrashReportDialog() {
+    val context = LocalContext.current
+    var report by remember { mutableStateOf(CrashReport.pending(context)) }
+    val text = report ?: return
+    fun close() {
+        CrashReport.dismiss(context)
+        report = null
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = ::close,
+        title = { Text("CapCraft Forge closed unexpectedly") },
+        text = {
+            Column {
+                Text("This is what went wrong. Copy it into a report so it can be fixed; check it first, as it may name a file you were editing.")
+                Text(
+                    text,
+                    style = io.github.artcraftandroid.capcraft.ui.Type.Small,
+                    modifier = Modifier.padding(top = 12.dp).heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton({
+                val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("CapCraft Forge crash", text))
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/android-forge/capcraft-forge/discussions/new?category=q-a")))
+                }
+                close()
+            }) { Text("Copy and report") }
+        },
+        dismissButton = { TextButton(::close) { Text("Dismiss") } },
+    )
 }

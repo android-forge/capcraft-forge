@@ -1,5 +1,6 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.common.Pill
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -376,14 +377,6 @@ private fun chooseAll(vm: EditorViewModel, clip: ClipView, indices: List<Int>) {
     next()
 }
 
-@Composable
-private fun Pill(label: String, on: Boolean, dim: Boolean = false, onClick: () -> Unit) {
-    Box(
-        Modifier.height(32.dp).clip(RoundedCornerShape(16.dp)).background(if (on) Palette.Accent else if (dim) Color(0xFF555555) else Color(0xFF3A3A3A))
-            .clickable(onClick = onClick).padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center,
-    ) { Text(label, style = Type.Small.copy(fontSize = 13.sp, color = if (on) Palette.OnAccent else Palette.Text)) }
-}
 
 /** Where a picture's own fractions lie on the preview, as [sourcePoint] reads them back: the clip's place, crop and flips. */
 internal class OnScreen(val box: ClipBox, val shape: FloatArray, val flipH: Boolean, val flipV: Boolean, w: Float, h: Float) {

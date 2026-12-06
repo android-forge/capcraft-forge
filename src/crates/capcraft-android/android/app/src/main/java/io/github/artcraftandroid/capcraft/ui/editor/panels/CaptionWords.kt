@@ -1,5 +1,6 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.common.Pill
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -147,7 +148,7 @@ fun HighlightPanel(vm: EditorViewModel) {
                         .clickable { color = c; if (chosen.isNotEmpty()) apply(chosen) },
                 )
             }
-            Chip("Bigger", bigger) { bigger = !bigger; if (chosen.isNotEmpty()) apply(chosen) }
+            Pill("Bigger", bigger) { bigger = !bigger; if (chosen.isNotEmpty()) apply(chosen) }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
             Box(Modifier.weight(1f)) { WideButton("Highlight keywords") { apply(keywordsOf(texts)) } }
@@ -159,18 +160,11 @@ fun HighlightPanel(vm: EditorViewModel) {
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            words.forEach { w -> Chip(w, w in chosen) { apply(if (w in chosen) chosen - w else chosen + w) } }
+            words.forEach { w -> Pill(w, w in chosen) { apply(if (w in chosen) chosen - w else chosen + w) } }
         }
     }
 }
 
-@Composable
-private fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier.height(30.dp).clip(RoundedCornerShape(15.dp)).background(if (on) Palette.Accent else Color(0xFF3A3A3A)).clickable(onClick = onClick).padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) { Text(label, style = Type.Small.copy(fontSize = 13.sp, color = if (on) Palette.OnAccent else Palette.Text)) }
-}
 
 /** What an emoji is added for: its words, the start of one enough where it ends in "*". */
 private val EMOJI = listOf(

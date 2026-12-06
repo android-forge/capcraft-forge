@@ -3,6 +3,16 @@
 CapCraft Forge is modified from CapCraft for Android at `31b4109` (4 November 2026, after v0.0.4-beta). Each change is
 dated, as the licence asks; `#` numbers are the original project's.
 
+## Unreleased
+
+### 6 December 2026
+- Open a video or photo in Forge from another app: it's in "Open with" and in a gallery's "Edit in" list, and starts a
+  new project with it, as sharing to Forge already did.
+- If Forge closes unexpectedly, the next launch shows what went wrong, with "Copy and report" (copies it and opens the
+  project's Q&A on GitHub) or "Dismiss". Nothing is sent unless you choose to.
+- Every panel's chips are now one shared chip: the same size, colours, touch area and screen-reader roles throughout.
+- README: install and update through Obtainium.
+
 ## 0.0.9 (28 November 2026)
 
 ### 28 November 2026
