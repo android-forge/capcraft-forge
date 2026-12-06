@@ -15,22 +15,17 @@ dated, as the licence asks; `#` numbers are the original project's.
   back for music, text timing or animation.
 - Small icon buttons (clear search, favourites, search, play and cut a line, no colour, eyedropper) have a 48 dp tap
   area and are read out as buttons with a name.
-- Collage: drag the lines between pictures (the white handles) to make one bigger; a Background tab with a colour,
+- Collage: drag the lines between pictures (the small handles) to make one bigger; a Background tab with a colour,
   a blur of the first picture or a photo of your own; Text and Stickers buttons on the collage screen, and a tap on a
   text or sticker there picks it so it can be moved.
 - Collage fixes: one drag of a Width or Radius slider is one undo step (it was one per tick); Borders and Background
   say when they replace a frame, and now work after one was chosen; the swap map shows the frame's own cells; a
   picture dragged past its edge moves back at once; tapping a picture on another tab shows its zoom.
-- Six new collage frames, drawn in the app: Pinboard (instant prints pinned to cork), Comic (inked panels on a
-  halftone page), Neon (glowing tubes over a retro-wave grid), Scrapbook (torn paper and washi tape on kraft), Bento
-  (one big tile and rounded small ones on a soft colour wash) and Stamps (perforated stamps on an airmail envelope).
-  The Frames tab shows each frame's own artwork.
-- Collage templates, the first tab on the collage screen: Weekend dump, Minimal, Moodboard, Dreamy, Memories, Travel
-  diary, Postcard, Night out, Summer, Wow, Birthday, Us, Film roll and Before / after (for two pictures). Each sets
-  the frame or grid, borders, background and shape, and adds titles to type over; choosing another replaces them.
-- Collage templates that draw over the pictures: Camera (a viewfinder with REC), Golden hour (light leaks and film
-  dust), Doodle diary (white pen doodles), Sparkle, Love notes (floating hearts), Taped up and Torn paper. Frames are
-  now templates too, in one Templates tab; a template without a shape of its own makes the collage square again.
+- Collage templates, the first tab on the collage screen, in a quiet editorial style drawn in the app: Editorial,
+  Gallery, Glass, Cover, Lookbook, Spread, Swiss, Cinema and Orbit. Each sets the look, the shape and titles to type
+  over; choosing another replaces them. They replace the earlier frames (Film, Prints, Love and the rest).
+- Collage shapes work again: rounded corners (Borders > Radius) and circles were being dropped since the Concat 0.2.13
+  engine, which reads a list of masks.
 - README: install and update through Obtainium.
 
 ## 0.0.9 (28 November 2026)

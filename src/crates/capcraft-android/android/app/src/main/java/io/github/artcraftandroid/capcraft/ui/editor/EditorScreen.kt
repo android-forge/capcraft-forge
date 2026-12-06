@@ -173,7 +173,7 @@ fun EditorScreen(path: String, incoming: List<Uri>, then: String? = null, close:
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (!vm.fullscreen) Preview(vm, Modifier.fillMaxSize())
                 // pinch and drag a picture in its space; out of the way while a text or sticker is picked
-                val pictures = remember(vm.timeline?.revision) { vm.session?.collage()?.let { it.ids.toSet() + it.overlay }.orEmpty() }
+                val pictures = remember(vm.timeline?.revision) { vm.session?.collage()?.ids?.toSet().orEmpty() }
                 if (vm.selected == null || vm.selected in pictures) {
                     io.github.artcraftandroid.capcraft.ui.editor.panels.CollageAdjust(vm, Modifier.fillMaxSize())
                 }
