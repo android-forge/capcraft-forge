@@ -376,7 +376,7 @@ fun CollageTools(vm: EditorViewModel) {
             .put(JSONObject().put("op", "setTimelineExtra").put("key", "capcraftBackgrounds").put("value", JSONObject.NULL))
         apply(JSONObject().put("op", "batch").put("commands", set).toString(), g).also { endGesture() }
     }
-    val frameName = COLLAGE_STYLES.firstOrNull { it.id == kept.style }?.name
+    val frameName = COLLAGE_STYLES.firstOrNull { it.id == kept.style && it.id.isNotEmpty() }?.name
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("Layout", "Frames", "Borders", "Background", "Size").forEachIndexed { i, name -> Pill(name, tab == i) { tab = i } }
@@ -617,8 +617,9 @@ fun CollageAdjust(vm: EditorViewModel, modifier: Modifier) {
                     val at = handle(d, f, m)
                     val box = if (d.across) Size(thin, long) else Size(long, thin)
                     val corner = androidx.compose.ui.geometry.CornerRadius(thin / 2)
-                    drawRoundRect(Color.White, Offset(at.x - box.width / 2, at.y - box.height / 2), box, corner)
-                    drawRoundRect(Color(0x99000000), Offset(at.x - box.width / 2, at.y - box.height / 2), box, corner, style = Stroke(1.dp.toPx()))
+                    // the accent shows on white gaps and on pictures alike
+                    drawRoundRect(Palette.Accent, Offset(at.x - box.width / 2, at.y - box.height / 2), box, corner)
+                    drawRoundRect(Color.White, Offset(at.x - box.width / 2, at.y - box.height / 2), box, corner, style = Stroke(1.dp.toPx()))
                 }
             }
             // the picked picture outlined, so it is clear which the slider moves

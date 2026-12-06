@@ -83,7 +83,8 @@ internal fun colourName(hex: String): String = when (hex.lowercase()) {
 /** Colours as dots to tap; the one in use ringed. */
 @Composable
 fun Swatches(title: String, now: String, onPick: (String) -> Unit) {
-    val all = (listOf(now.lowercase()) + PICK_COLOURS).distinct()
+    // a colour of its own first, so it shows as chosen; none (a blur or picture behind) adds nothing
+    val all = (listOfNotNull(now.lowercase().takeIf { it.isNotEmpty() }) + PICK_COLOURS).distinct()
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = Type.Small.copy(color = Palette.TextSecondary), modifier = Modifier.width(70.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
