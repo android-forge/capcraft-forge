@@ -13,6 +13,8 @@ dated, as the licence asks; `#` numbers are the original project's.
 - Every panel's chips are now one shared chip: the same size, colours, touch area and screen-reader roles throughout.
 - Editing a photo shows the picture and the tools, with no play bar or timeline; "Edit in timeline" brings them
   back for music, text timing or animation.
+- Small icon buttons (clear search, favourites, search, play and cut a line, no colour, eyedropper) have a 48 dp tap
+  area and are read out as buttons with a name.
 - README: install and update through Obtainium.
 
 ## 0.0.9 (28 November 2026)

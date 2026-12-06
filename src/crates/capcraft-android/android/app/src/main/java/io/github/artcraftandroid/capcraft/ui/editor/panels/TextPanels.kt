@@ -1,5 +1,8 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.minimumInteractiveComponentSize
 import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Paint
@@ -1120,12 +1123,12 @@ private fun KindsRow(
             )
             return@Row
         }
-        Box(Modifier.size(30.dp).clickable { onQuery("") }, contentAlignment = Alignment.Center) {
+        Box(Modifier.minimumInteractiveComponentSize().size(30.dp).clickable(role = Role.Button) { onQuery("") }, contentAlignment = Alignment.Center) {
             Glyph(LucideIcons.Search, Palette.DockText, size = 18.dp, description = hint)
         }
         Box(Modifier.padding(horizontal = 8.dp).size(1.dp, 16.dp).background(Color(0xFF444444)))
         // the ones kept by a long press
-        Box(Modifier.padding(end = 10.dp).size(28.dp).clickable(onClick = onKept), contentAlignment = Alignment.Center) {
+        Box(Modifier.padding(end = 10.dp).minimumInteractiveComponentSize().size(28.dp).clickable(role = Role.Button, onClick = onKept), contentAlignment = Alignment.Center) {
             Glyph(LucideIcons.Bookmark, if (keptOn) Palette.Text else Palette.TextSecondary, size = 17.dp, description = "Favorites")
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -1679,11 +1682,11 @@ internal fun SwatchRow(selected: String?, allowNone: Boolean = false, vm: Editor
     ) {
         if (allowNone) {
             Box(
-                Modifier.size(28.dp).clip(CircleShape).background(Palette.Card)
+                Modifier.minimumInteractiveComponentSize().size(28.dp).clip(CircleShape).background(Palette.Card)
                     .then(if (selected == null) Modifier.border(2.dp, Palette.Text, CircleShape) else Modifier)
-                    .clickable { onPick(null) },
+                    .selectable(selected = selected == null, role = Role.Button) { onPick(null) },
                 contentAlignment = Alignment.Center,
-            ) { Glyph(LucideIcons.CircleX, Palette.TextSecondary, size = 16.dp) }
+            ) { Glyph(LucideIcons.CircleX, Palette.TextSecondary, size = 16.dp, description = "No colour") }
         }
         if (vm != null) {
             val picking = vm.pickColor != null

@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -248,7 +250,7 @@ fun TranscriptPanel(vm: EditorViewModel) {
                             modifier = Modifier.weight(1f),
                         )
                         Box(
-                            Modifier.size(38.dp).clip(CircleShape).clickable { cut(i) },
+                            Modifier.minimumInteractiveComponentSize().size(38.dp).clip(CircleShape).clickable(role = Role.Button) { cut(i) },
                             contentAlignment = Alignment.Center,
                         ) { Glyph(LucideIcons.Trash2, Palette.TextSecondary, size = 18.dp, description = "Cut this line") }
                     }

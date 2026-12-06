@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -153,7 +155,7 @@ private fun CaptionLine(vm: EditorViewModel, id: String, start: Long, current: B
         } else {
             // plays from this line
             Box(
-                Modifier.size(28.dp).clickable {
+                Modifier.minimumInteractiveComponentSize().size(28.dp).clickable(role = Role.Button) {
                     vm.selected = id
                     vm.scrub(start)
                     vm.start()

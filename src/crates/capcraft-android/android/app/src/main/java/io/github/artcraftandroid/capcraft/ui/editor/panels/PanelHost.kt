@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
@@ -1112,7 +1114,7 @@ private fun TransitionPanel(vm: EditorViewModel, clipId: String) {
         SearchField(query, { query = it }, "Search transitions")
     }) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.padding(start = 10.dp).size(36.dp).clickable { keptTab = true; query = "" }, contentAlignment = Alignment.Center) {
+            Box(Modifier.padding(start = 10.dp).minimumInteractiveComponentSize().size(36.dp).clickable(role = Role.Button) { keptTab = true; query = "" }, contentAlignment = Alignment.Center) {
                 Glyph(LucideIcons.Bookmark, if (keptTab && query.isBlank()) Palette.Text else Palette.TextSecondary, size = 19.dp, description = "Favorites")
             }
             Box(Modifier.weight(1f)) {
@@ -1216,8 +1218,8 @@ internal fun SearchField(value: String, onChange: (String) -> Unit, hint: String
             )
         }
         if (value.isNotEmpty()) {
-            Box(Modifier.size(28.dp).clickable { onChange("") }, contentAlignment = Alignment.Center) {
-                Glyph(LucideIcons.X, Palette.TextSecondary, size = 16.dp)
+            Box(Modifier.minimumInteractiveComponentSize().size(28.dp).clickable(role = Role.Button) { onChange("") }, contentAlignment = Alignment.Center) {
+                Glyph(LucideIcons.X, Palette.TextSecondary, size = 16.dp, description = "Clear")
             }
         }
     }
