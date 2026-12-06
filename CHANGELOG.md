@@ -28,6 +28,9 @@ dated, as the licence asks; `#` numbers are the original project's.
 - Collage templates, the first tab on the collage screen: Weekend dump, Minimal, Moodboard, Dreamy, Memories, Travel
   diary, Postcard, Night out, Summer, Wow, Birthday, Us, Film roll and Before / after (for two pictures). Each sets
   the frame or grid, borders, background and shape, and adds titles to type over; choosing another replaces them.
+- Collage templates that draw over the pictures: Camera (a viewfinder with REC), Golden hour (light leaks and film
+  dust), Doodle diary (white pen doodles), Sparkle, Love notes (floating hearts), Taped up and Torn paper. Frames are
+  now templates too, in one Templates tab; a template without a shape of its own makes the collage square again.
 - README: install and update through Obtainium.
 
 ## 0.0.9 (28 November 2026)

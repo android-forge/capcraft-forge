@@ -83,7 +83,7 @@ fun PreviewOverlay(vm: EditorViewModel, modifier: Modifier) {
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     // on the collage screen the pictures are moved by the collage's own gestures, not framed and dragged here
     val collageIds = remember(revision, vm.collageScreen) {
-        if (vm.collageScreen) session?.collage()?.ids?.toSet().orEmpty() else emptySet()
+        if (vm.collageScreen) session?.collage()?.let { it.ids.toSet() + it.overlay }.orEmpty() else emptySet()
     }
     val allBoxes by produceState(emptyList<ClipBox>(), session, revision, playhead, playing) {
         if (session == null || playing) {

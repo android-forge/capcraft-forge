@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
 import java.io.File
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -508,5 +509,171 @@ internal fun drawStyleBackground(c: Canvas, style: String, n: Int, w: Int, h: In
             }
         }
         else -> c.drawColor(0xFFFFFFFF.toInt())
+    }
+}
+
+
+/**
+ * Art drawn over the pictures, on a clear picture the size of the frame: the drawing that sits above a
+ * collage. It does not follow the cells, so it stays right through a change of layout.
+ */
+/** Raised whenever an overlay's drawing changes. */
+private const val OVERLAY_VERSION = 2
+
+internal val COLLAGE_OVERLAYS = listOf("viewfinder", "leaks", "doodles", "sparkle", "hearts", "tape", "torn")
+
+/** [kind]'s overlay for a [w] x [h] frame as a PNG in [media], drawn once and kept (a clip uses it). */
+internal fun styleOverlay(kind: String, w: Int, h: Int, media: File): String {
+    // a folder that is never cleaned: the overlay is a clip's picture for as long as the project has it
+    val dir = File(media, "collage-overlays").apply { mkdirs() }
+    // the version in the name: a drawing changed in an update is drawn afresh, not taken from the old file
+    val file = File(dir, "$kind-v$OVERLAY_VERSION-${w}x$h.png")
+    if (file.exists()) return file.absolutePath
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    drawOverlay(Canvas(bmp), kind, w, h)
+    file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    bmp.recycle()
+    return file.absolutePath
+}
+
+/** A five-pointed star of radius [r] on `(cx, cy)`, its inner points at [inner] of it. */
+private fun star(cx: Float, cy: Float, r: Float, points: Int = 5, inner: Float = 0.45f): Path = Path().apply {
+    for (k in 0 until points * 2) {
+        val a = -Math.PI / 2 + k * Math.PI / points
+        val rr = if (k % 2 == 0) r else r * inner
+        val x = cx + (cos(a) * rr).toFloat()
+        val y = cy + (sin(a) * rr).toFloat()
+        if (k == 0) moveTo(x, y) else lineTo(x, y)
+    }
+    close()
+}
+
+/** Draws overlay [kind] on a clear [w] x [h] canvas [c]: for the frame, and small for its preview. */
+internal fun drawOverlay(c: Canvas, kind: String, w: Int, h: Int) {
+    val fw = w.toFloat()
+    val fh = h.toFloat()
+    val m = minOf(fw, fh)
+    val rnd = Random(kind.hashCode())
+    when (kind) {
+        // a camera's viewfinder: corner marks, REC, a running clock, a battery
+        "viewfinder" -> {
+            val ink = paint(0xF2FFFFFF.toInt(), Paint.Style.STROKE, m * 0.006f).apply { setShadowLayer(m * 0.004f, 0f, 0f, 0x66000000) }
+            val pad = m * 0.05f
+            val l = m * 0.08f
+            listOf(pad to pad, fw - pad to pad, pad to fh - pad, fw - pad to fh - pad).forEach { (x, y) ->
+                val dx = if (x < fw / 2) l else -l
+                val dy = if (y < fh / 2) l else -l
+                c.drawLine(x, y, x + dx, y, ink)
+                c.drawLine(x, y, x, y + dy, ink)
+            }
+            val words = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xF2FFFFFF.toInt(); textSize = m * 0.036f; typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+                setShadowLayer(m * 0.004f, 0f, 0f, 0x66000000)
+            }
+            val top = pad + l * 0.75f
+            c.drawCircle(pad + l * 0.45f, top - m * 0.012f, m * 0.014f, paint(0xFFFF3B30.toInt()))
+            c.drawText("REC", pad + l * 0.75f, top, words)
+            val clock = "00:00:12:08"
+            c.drawText(clock, fw - pad - l * 0.3f - words.measureText(clock), top, words)
+            c.drawText("4K  60", pad + l * 0.3f, fh - pad - l * 0.45f, words)
+            // the battery, three quarters full
+            val bw = m * 0.07f
+            val bh = m * 0.034f
+            val bx = fw - pad - l * 0.3f - bw
+            val by = fh - pad - l * 0.45f - bh
+            c.drawRoundRect(RectF(bx, by, bx + bw, by + bh), bh * 0.2f, bh * 0.2f, paint(0xF2FFFFFF.toInt(), Paint.Style.STROKE, m * 0.004f))
+            c.drawRect(bx + bw, by + bh * 0.3f, bx + bw + m * 0.006f, by + bh * 0.7f, paint(0xF2FFFFFF.toInt()))
+            c.drawRect(bx + m * 0.006f, by + m * 0.006f, bx + (bw - m * 0.012f) * 0.75f + m * 0.006f, by + bh - m * 0.006f, paint(0xF2FFFFFF.toInt()))
+            // a quiet mark in the middle
+            val faint = paint(0x88FFFFFF.toInt(), Paint.Style.STROKE, m * 0.003f)
+            c.drawLine(fw / 2 - m * 0.025f, fh / 2, fw / 2 + m * 0.025f, fh / 2, faint)
+            c.drawLine(fw / 2, fh / 2 - m * 0.025f, fw / 2, fh / 2 + m * 0.025f, faint)
+        }
+        // warm light leaking in at the corners, and a little film dust
+        "leaks" -> {
+            listOf(Triple(0f, 0f, 0x99FF8A00), Triple(fw, fh * 0.3f, 0x77FF2E63), Triple(fw * 0.15f, fh, 0x66FFD166)).forEach { (x, y, col) ->
+                val glow = paint(0)
+                glow.shader = RadialGradient(x, y, m * 0.75f, col.toInt(), 0x00FF8A00, Shader.TileMode.CLAMP)
+                c.drawRect(0f, 0f, fw, fh, glow)
+            }
+            repeat(140) { c.drawCircle(rnd.nextFloat() * fw, rnd.nextFloat() * fh, m * (0.0008f + rnd.nextFloat() * 0.002f), paint(0x44FFFFFF)) }
+            val scratch = paint(0x26FFFFFF, Paint.Style.STROKE, m * 0.0015f)
+            repeat(4) {
+                val x = rnd.nextFloat() * fw
+                c.drawLine(x, rnd.nextFloat() * fh * 0.3f, x + m * 0.01f, fh * (0.6f + rnd.nextFloat() * 0.4f), scratch)
+            }
+        }
+        // white pen doodles round the edges: stars, hearts, squiggles, sparkles, a spiral, an arrow
+        "doodles" -> {
+            val pen = paint(0xFFFFFFFF.toInt(), Paint.Style.STROKE, m * 0.007f).apply {
+                strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; setShadowLayer(m * 0.005f, 0f, 0f, 0x55000000)
+            }
+            val spots = listOf(0.08f to 0.09f, 0.9f to 0.08f, 0.94f to 0.5f, 0.06f to 0.52f, 0.1f to 0.92f, 0.88f to 0.91f, 0.5f to 0.05f, 0.52f to 0.95f)
+            spots.forEachIndexed { i, (fx, fy) ->
+                val x = fx * fw
+                val y = fy * fh
+                val s = m * 0.045f
+                when (i % 6) {
+                    0 -> c.drawPath(star(x, y, s), pen)
+                    1 -> c.drawPath(heart(x, y, s * 1.6f), pen)
+                    2 -> c.drawPath(Path().apply { moveTo(x - s * 1.3f, y); var k = 0; while (k < 6) { rQuadTo(s * 0.22f, if (k % 2 == 0) -s * 0.5f else s * 0.5f, s * 0.44f, 0f); k++ } }, pen)
+                    3 -> { c.drawLine(x - s, y, x + s, y, pen); c.drawLine(x, y - s, x, y + s, pen); c.drawLine(x - s * 0.6f, y - s * 0.6f, x + s * 0.6f, y + s * 0.6f, pen); c.drawLine(x - s * 0.6f, y + s * 0.6f, x + s * 0.6f, y - s * 0.6f, pen) }
+                    4 -> c.drawPath(Path().apply { moveTo(x, y); for (k in 1..40) { val a = k * 0.45; val r = s * k / 40f * 1.2f; lineTo(x + (cos(a) * r).toFloat(), y + (sin(a) * r).toFloat()) } }, pen)
+                    else -> { val d = if (fx < 0.5f) 1f else -1f; c.drawLine(x - d * s, y + s * 0.6f, x + d * s, y - s * 0.6f, pen); c.drawLine(x + d * s, y - s * 0.6f, x + d * s * 0.35f, y - s * 0.7f, pen); c.drawLine(x + d * s, y - s * 0.6f, x + d * s * 0.75f, y, pen) }
+                }
+            }
+        }
+        // four-pointed sparkles, glowing, with a scatter of glitter
+        "sparkle" -> {
+            val golds = listOf(0xFFFFFFFF, 0xFFFFE58A, 0xFFFFD1F0).map { it.toInt() }
+            repeat(26) {
+                val x = rnd.nextFloat() * fw
+                val y = rnd.nextFloat() * fh
+                val r = m * (0.012f + rnd.nextFloat() * 0.03f)
+                val col = golds[it % golds.size]
+                c.drawPath(star(x, y, r * 1.6f, 4, 0.22f), paint(col).apply { maskFilter = BlurMaskFilter(r * 0.6f, BlurMaskFilter.Blur.NORMAL) })
+                c.drawPath(star(x, y, r, 4, 0.22f), paint(col))
+            }
+            repeat(120) { c.drawCircle(rnd.nextFloat() * fw, rnd.nextFloat() * fh, m * (0.001f + rnd.nextFloat() * 0.0025f), paint(0xCCFFFFFF.toInt())) }
+        }
+        // hearts drifting round the edges, kept off the middle
+        "hearts" -> {
+            val reds = listOf(0xDDFF4D6D, 0xDDFF8FAB, 0xDDFFFFFF, 0xDDE5383B).map { it.toInt() }
+            var placed = 0
+            while (placed < 22) {
+                val x = rnd.nextFloat() * fw
+                val y = rnd.nextFloat() * fh
+                if (x in fw * 0.2f..fw * 0.8f && y in fh * 0.2f..fh * 0.8f) continue
+                c.save()
+                c.rotate(rnd.nextFloat() * 40f - 20f, x, y)
+                c.drawPath(heart(x, y, m * (0.03f + rnd.nextFloat() * 0.05f)), paint(reds[placed % reds.size]).apply { setShadowLayer(m * 0.004f, 0f, m * 0.002f, 0x44000000) })
+                c.restore()
+                placed++
+            }
+        }
+        // tape holding the collage down at its four corners
+        "tape" -> {
+            val tapes = listOf(0xCCF7B2BD, 0xCCA0D8EF, 0xCCFFE08A, 0xCCB8E0B5).map { it.toInt() }
+            // each strip across its corner, set in so the whole strip shows
+            val inset = m * 0.075f
+            listOf(Triple(inset, inset, -45f), Triple(fw - inset, inset, 45f), Triple(inset, fh - inset, 45f), Triple(fw - inset, fh - inset, -45f)).forEachIndexed { i, (x, y, turn) ->
+                c.save()
+                c.rotate(turn, x, y)
+                val tw = m * 0.12f
+                val th = m * 0.04f
+                c.drawRect(x - tw, y - th, x + tw, y + th, paint(tapes[i]).apply { setShadowLayer(m * 0.004f, 0f, m * 0.002f, 0x33000000) })
+                c.restore()
+            }
+        }
+        // a torn white paper edge round the frame
+        "torn" -> {
+            val inset = m * 0.035f
+            val edge = Path().apply {
+                fillType = Path.FillType.EVEN_ODD
+                addRect(0f, 0f, fw, fh, Path.Direction.CW)
+                addPath(ragged(inset, inset, fw - inset, fh - inset, m * 0.014f, m * 0.012f, rnd))
+            }
+            c.drawPath(edge, paint(0xFFFDFBF6.toInt()).apply { setShadowLayer(m * 0.006f, 0f, 0f, 0x55000000) })
+        }
     }
 }
