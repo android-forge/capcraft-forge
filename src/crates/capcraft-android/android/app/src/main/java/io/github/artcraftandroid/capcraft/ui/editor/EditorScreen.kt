@@ -1,5 +1,6 @@
 package io.github.artcraftandroid.capcraft.ui.editor
 
+import androidx.compose.material3.minimumInteractiveComponentSize
 import io.github.artcraftandroid.capcraft.ui.editor.panels.collage
 
 import androidx.compose.foundation.layout.Arrangement
@@ -176,22 +177,7 @@ fun EditorScreen(path: String, incoming: List<Uri>, then: String? = null, close:
             }
             Column(Modifier.fillMaxWidth().background(Palette.Timeline).navigationBarsPadding().padding(top = 10.dp, bottom = 6.dp)) {
                 io.github.artcraftandroid.capcraft.ui.editor.panels.CollageTools(vm)
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    // undo and redo here too: the play bar that has them is the timeline's
-                    androidx.compose.material3.IconButton({ vm.step(back = true) }) {
-                        androidx.compose.material3.Icon(io.github.artcraftandroid.capcraft.ui.LucideIcons.Undo2, contentDescription = "Undo", tint = Palette.Text)
-                    }
-                    androidx.compose.material3.IconButton({ vm.step(back = false) }) {
-                        androidx.compose.material3.Icon(io.github.artcraftandroid.capcraft.ui.LucideIcons.Redo2, contentDescription = "Redo", tint = Palette.Text)
-                    }
-                    androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                    // music, text or animation: the whole editor, a tap away
-                    Text(
-                        "Edit in timeline ›",
-                        style = Type.Small.copy(color = Palette.Accent),
-                        modifier = Modifier.clickable { vm.collageScreen = false }.padding(8.dp),
-                    )
-                }
+                NoTimelineFoot(vm) { vm.collageScreen = false }
             }
         } else Column(Modifier.fillMaxSize().statusBarsPadding()) {
             TopBar(vm = vm, onClose = ::leave, onExport = ::export)
@@ -213,13 +199,18 @@ fun EditorScreen(path: String, incoming: List<Uri>, then: String? = null, close:
                         // under the full-screen player it is hidden, and would make every frame a second time
                         if (!vm.fullscreen) Preview(vm, Modifier.fillMaxSize())
                     }
-                    PlayBar(vm)
-                    Box(Modifier.fillMaxWidth().height(timelineHeight)) {
-                        Timeline(vm, Modifier.fillMaxSize())
+                    if (!vm.photoScreen) {
+                        PlayBar(vm)
+                        Box(Modifier.fillMaxWidth().height(timelineHeight)) {
+                            Timeline(vm, Modifier.fillMaxSize())
+                        }
                     }
                 }
             }
-            Box(Modifier.fillMaxWidth().background(Palette.Timeline).navigationBarsPadding()) { Dock(vm) }
+            Column(Modifier.fillMaxWidth().background(Palette.Timeline).navigationBarsPadding()) {
+                if (vm.photoScreen) NoTimelineFoot(vm) { vm.photoScreen = false }
+                Dock(vm)
+            }
         }
         PanelHost(vm)
         if (vm.recording && vm.prompter.isNotBlank()) Teleprompter(vm.prompter)
@@ -232,6 +223,26 @@ fun EditorScreen(path: String, incoming: List<Uri>, then: String? = null, close:
             ExportScreen(vm, onClose = { exporting = false }, onHome = { exporting = false; leave() })
         }
         Toast(vm.message, bottom = with(density) { belowPreview.toDp() } + 28.dp) { vm.message = null }
+    }
+}
+
+/** Undo, redo and "Edit in timeline" for the screens without a timeline (collage, photo): the play bar that has them is the timeline's. */
+@Composable
+private fun NoTimelineFoot(vm: EditorViewModel, onTimeline: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        androidx.compose.material3.IconButton({ vm.step(back = true) }) {
+            androidx.compose.material3.Icon(io.github.artcraftandroid.capcraft.ui.LucideIcons.Undo2, contentDescription = "Undo", tint = Palette.Text)
+        }
+        androidx.compose.material3.IconButton({ vm.step(back = false) }) {
+            androidx.compose.material3.Icon(io.github.artcraftandroid.capcraft.ui.LucideIcons.Redo2, contentDescription = "Redo", tint = Palette.Text)
+        }
+        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+        // music, text or animation: the whole editor, a tap away
+        Text(
+            "Edit in timeline ›",
+            style = Type.Small.copy(color = Palette.Accent),
+            modifier = Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onTimeline).minimumInteractiveComponentSize().padding(8.dp),
+        )
     }
 }
 

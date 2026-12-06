@@ -11,6 +11,8 @@ dated, as the licence asks; `#` numbers are the original project's.
 - If Forge closes unexpectedly, the next launch shows what went wrong, with "Copy and report" (copies it and opens the
   project's Q&A on GitHub) or "Dismiss". Nothing is sent unless you choose to.
 - Every panel's chips are now one shared chip: the same size, colours, touch area and screen-reader roles throughout.
+- Editing a photo shows the picture and the tools, with no play bar or timeline; "Edit in timeline" brings them
+  back for music, text timing or animation.
 - README: install and update through Obtainium.
 
 ## 0.0.9 (28 November 2026)
