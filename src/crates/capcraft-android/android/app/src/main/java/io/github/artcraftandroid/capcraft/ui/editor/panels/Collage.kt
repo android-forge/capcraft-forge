@@ -84,6 +84,8 @@ internal data class Collage(
     val adjust: Map<String, Triple<Float, Float, Float>> = emptyMap(),
     /** The layout's cells after its dividers were dragged; null for the layout as drawn. */
     val cells: List<Cell>? = null,
+    /** The titles a template added, taken off when another template is chosen. */
+    val titles: List<String> = emptyList(),
 )
 
 /** The frame shapes a collage can take, as the canvas sizes they set. */
@@ -153,7 +155,8 @@ internal fun MobileSession.collage(): Collage? {
                 Triple(v?.optDouble(0, 1.0)?.toFloat() ?: 1f, v?.optDouble(1, 0.0)?.toFloat() ?: 0f, v?.optDouble(2, 0.0)?.toFloat() ?: 0f)
             }
         }.orEmpty(),
-        kept.optJSONArray("cells")?.let { a ->
+        titles = kept.optJSONArray("titles")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty(),
+        cells = kept.optJSONArray("cells")?.let { a ->
             (0 until a.length()).mapNotNull { i -> a.optJSONArray(i)?.let { v -> Cell(v.optDouble(0).toFloat(), v.optDouble(1).toFloat(), v.optDouble(2).toFloat(), v.optDouble(3).toFloat()) } }
         },
     )
@@ -333,6 +336,7 @@ internal fun MobileSession.layCollage(view0: TimelineView, c: Collage, mediaDir:
                 JSONObject().put("ids", JSONArray(ids)).put("layout", layout).put("gap", c.gap.toDouble())
                     .put("radius", c.radius.toDouble()).put("color", c.color).put("style", c.style)
                     .put("adjust", JSONObject(c.adjust.mapValues { (_, v) -> JSONArray(listOf(v.first.toDouble(), v.second.toDouble(), v.third.toDouble())) }))
+                    .put("titles", JSONArray(c.titles))
                     .apply { c.cells?.let { cs -> put("cells", JSONArray(cs.map { JSONArray(listOf(it.x.toDouble(), it.y.toDouble(), it.w.toDouble(), it.h.toDouble())) })) } },
             ),
     )
@@ -368,7 +372,7 @@ fun CollageTools(vm: EditorViewModel) {
     val media = java.io.File(vm.path, "media")
     fun lay(next: Collage) = vm.edit { layCollage(view(), next, media, collageGesture()).also { endGesture() } }
     // a picture tapped on the collage shows its zoom, which is on the Layout tab
-    androidx.compose.runtime.LaunchedEffect(CollagePick.id) { if (CollagePick.id != null) tab = 0 }
+    androidx.compose.runtime.LaunchedEffect(CollagePick.id) { if (CollagePick.id != null) tab = 1 }
     /** The frame's background set after the pictures are laid, which would otherwise put the frame's or gap colour's back. */
     fun ground(json: JSONObject, next: Collage = kept.copy(style = "")) = vm.edit {
         val g = collageGesture()
@@ -381,10 +385,30 @@ fun CollageTools(vm: EditorViewModel) {
     val frameName = COLLAGE_STYLES.firstOrNull { it.id == kept.style && it.id.isNotEmpty() }?.name
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Layout", "Frames", "Borders", "Background", "Size").forEachIndexed { i, name -> Pill(name, tab == i) { tab = i } }
+            listOf("Templates", "Layout", "Frames", "Borders", "Background", "Size").forEachIndexed { i, name -> Pill(name, tab == i) { tab = i } }
         }
         when (tab) {
-            0 -> Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+            0 -> Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                COLLAGE_TEMPLATES.filter { it.fits(kept.ids.size) }.forEach { t ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.selectable(selected = false, role = Role.Button) { useTemplate(vm, kept, t, media) }) {
+                        Box(contentAlignment = Alignment.Center) {
+                            StyleTile(t.style, kept.ids.size, false)
+                            // the title's words on the tile, as the template sets them
+                            t.titles.firstOrNull()?.let { title ->
+                                Text(
+                                    title.word, maxLines = 1,
+                                    style = Type.Small.copy(color = Color(android.graphics.Color.parseColor(title.color)), fontSize = 9.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                        shadow = androidx.compose.ui.graphics.Shadow(Color(0x99000000), blurRadius = 3f)),
+                                    modifier = Modifier.width(52.dp),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                )
+                            }
+                        }
+                        Text(t.name, style = Type.Small.copy(color = Palette.Text, fontSize = 12.sp), modifier = Modifier.padding(top = 4.dp))
+                    }
+                }
+            }
+            1 -> Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Pictures", style = Type.Small.copy(color = Palette.TextSecondary), modifier = Modifier.width(64.dp))
                     Pill("", false, icon = LucideIcons.Minus, description = "Remove the last picture", choice = false) {
@@ -453,7 +477,7 @@ fun CollageTools(vm: EditorViewModel) {
                     items(layouts.size) { i -> LayoutTile(layouts[i], kept.style.isEmpty() && i == kept.layout) { lay(kept.copy(layout = i, style = "", cells = null)) } }
                 }
             }
-            1 -> Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            2 -> Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 COLLAGE_STYLES.forEach { st ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.selectable(selected = st.id == kept.style, role = Role.Button) { lay(kept.copy(style = st.id)) }) {
                         StyleTile(st.id, kept.ids.size, st.id == kept.style)
@@ -461,7 +485,7 @@ fun CollageTools(vm: EditorViewModel) {
                     }
                 }
             }
-            2 -> Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+            3 -> Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
                 // one drag of a slider is one undo step
                 var g by remember { mutableStateOf(collageGesture()) }
                 fun live(next: Collage) = vm.edit { layCollage(view(), next.copy(style = ""), media, g) }
@@ -473,7 +497,7 @@ fun CollageTools(vm: EditorViewModel) {
                 ValueSlider(kept.gap * 1000f, 0f..60f, { "%.0f".format(it) }, { v -> live(kept.copy(gap = v / 1000f)) }, { done() }, title = "Width")
                 ValueSlider(kept.radius * 100f, 0f..100f, { "%.0f".format(it) }, { v -> live(kept.copy(radius = v / 100f)) }, { done() }, title = "Radius")
             }
-            3 -> Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+            4 -> Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
                 val now = remember(vm.timeline?.revision) { runCatching { JSONObject(vm.session?.background().orEmpty()) }.getOrNull() }
                 val kind = now?.optString("kind").takeIf { kept.style.isEmpty() }
                 if (frameName != null) Note("The $frameName frame draws its own background: choosing one here leaves the frame")
@@ -508,6 +532,92 @@ fun CollageTools(vm: EditorViewModel) {
                 }
             }
         }
+    }
+}
+
+/** A title a template sets: its words and look, and where it sits (x and y from the middle, in frame sizes). */
+internal class CollageTitle(
+    val word: String, val family: String, val color: String, val size: Double,
+    val y: Double, val x: Double = 0.0, val weight: Int = 700, val italic: Boolean = false,
+    val stroke: String? = null, val plate: String? = null, val shadow: Boolean = false,
+) {
+    fun style(): JSONObject = JSONObject().put("content", word).put("fontFamily", family).put("fontSize", size)
+        .put("fontWeight", weight).put("italic", italic).put("color", color).put("shadow", shadow)
+        .put("strokeWidth", if (stroke != null) 0.005 else 0.0).put("strokeColor", stroke ?: "#000000").put("background", plate ?: "")
+}
+
+/**
+ * A ready-made collage of our own: a frame or grid with its borders and background, the frame's shape,
+ * and titles to type over. [only] limits it to that many pictures.
+ */
+internal class CollageTemplate(
+    val name: String, val style: String = "", val layout: Int = 0, val gap: Float = 0f, val radius: Float = 0f,
+    val color: String = "#ffffff", val blur: Boolean = false, val frame: Pair<Int, Int>? = null,
+    val titles: List<CollageTitle> = emptyList(), val only: Int? = null,
+) {
+    fun fits(n: Int) = only == null || only == n
+}
+
+internal val COLLAGE_TEMPLATES = listOf(
+    CollageTemplate("Weekend dump", gap = 0.012f, frame = 1080 to 1350, titles = listOf(CollageTitle("weekend dump", "Instrument Serif", "#ffffff", 0.08, 0.36, italic = true, weight = 400, shadow = true))),
+    CollageTemplate("Minimal", gap = 0.035f, radius = 0.22f, color = "#f4e9d8", titles = listOf(CollageTitle("the little things", "Instrument Serif", "#3b2f2a", 0.045, 0.465, weight = 400))),
+    CollageTemplate("Moodboard", layout = 1, gap = 0.008f, color = "#000000", frame = 1080 to 1920, titles = listOf(CollageTitle("moodboard", "Major Mono Display", "#ffffff", 0.04, -0.44, shadow = true))),
+    CollageTemplate("Dreamy", gap = 0.03f, radius = 0.3f, blur = true, frame = 1080 to 1350, titles = listOf(CollageTitle("soft days", "Pacifico", "#ffffff", 0.06, 0.4, weight = 400, shadow = true))),
+    CollageTemplate("Memories", style = "pinboard", titles = listOf(CollageTitle("memories", "Caveat Brush", "#ffffff", 0.07, 0.42, weight = 400, shadow = true))),
+    CollageTemplate("Travel diary", style = "scrapbook", titles = listOf(CollageTitle("Travel diary", "Shadows Into Light Two", "#4a3520", 0.06, -0.44, weight = 400))),
+    CollageTemplate("Postcard", style = "stamps", titles = listOf(CollageTitle("Greetings from", "DM Serif Display", "#1d4e89", 0.05, -0.43, italic = true, weight = 400))),
+    CollageTemplate("Night out", style = "neon", frame = 1080 to 1920, titles = listOf(CollageTitle("NIGHT OUT", "Monoton", "#ff4fd8", 0.06, -0.42, weight = 400))),
+    CollageTemplate("Summer", style = "bento", titles = listOf(CollageTitle("SUMMER", "Anton", "#ffeb3b", 0.09, 0.0, weight = 400, stroke = "#e65100"))),
+    CollageTemplate("Wow", style = "comic", titles = listOf(CollageTitle("WOW!", "Bangers", "#ffcc00", 0.09, -0.4, x = 0.28, weight = 400, stroke = "#000000"))),
+    CollageTemplate("Birthday", style = "party", titles = listOf(CollageTitle("Happy birthday", "Lobster", "#ffeb3b", 0.07, -0.44, weight = 400, stroke = "#e91e63"))),
+    CollageTemplate("Us", style = "love", titles = listOf(CollageTitle("us", "Pacifico", "#ffffff", 0.08, 0.42, weight = 400, shadow = true))),
+    CollageTemplate("Film roll", style = "film", titles = listOf(CollageTitle("35mm", "DM Mono", "#ffffff", 0.035, 0.46, weight = 400))),
+    CollageTemplate(
+        "Before / after", layout = 1, gap = 0.01f, only = 2, frame = 1080 to 1350,
+        titles = listOf(
+            CollageTitle("Before", "Montserrat", "#ffffff", 0.04, 0.42, x = -0.25, weight = 900, plate = "#424242"),
+            CollageTitle("After", "Montserrat", "#111111", 0.04, 0.42, x = 0.25, weight = 900, plate = "#ffffff"),
+        ),
+    ),
+)
+
+/**
+ * Lays [t] over collage [c]: the frame's shape, then the pictures in its frame or grid, its background,
+ * and its titles (the last template's taken off), each as long as the longest picture.
+ */
+private fun useTemplate(vm: EditorViewModel, c: Collage, t: CollageTemplate, media: java.io.File) {
+    vm.edit {
+        val g = collageGesture()
+        var v = view()
+        if (c.titles.isNotEmpty()) {
+            v = apply(JSONObject().put("op", "removeClips").put("clipIds", JSONArray(c.titles.filter { id -> v.rows.any { r -> r.clips.any { it.id == id } } })).put("ripple", false).toString(), g)
+        }
+        t.frame?.let { (w, h) -> v = setCanvasWithin(w.toUInt(), h.toUInt(), g) }
+        val layouts = collageLayouts(c.ids.size)
+        val next = c.copy(style = t.style, layout = t.layout.coerceAtMost(layouts.size - 1), gap = t.gap, radius = t.radius, color = t.color, cells = null, titles = emptyList())
+        v = layCollage(v, next, media, g)
+        if (t.blur) {
+            val set = JSONArray()
+                .put(JSONObject().put("op", "setTimelineExtra").put("key", "capcraftBackground").put("value", JSONObject().put("kind", "blur").put("level", 3)))
+                .put(JSONObject().put("op", "setTimelineExtra").put("key", "capcraftBackgrounds").put("value", JSONObject.NULL))
+            v = apply(JSONObject().put("op", "batch").put("commands", set).toString(), g)
+        }
+        endGesture()
+        // the titles: each its own step after the layout (the engine adds a title in a step of its own)
+        val pictures = v.rows.flatMap { it.clips }.filter { it.id in c.ids }
+        val length = (pictures.maxOfOrNull { it.startUs + it.durationUs } ?: 3_000_000L).coerceAtLeast(1_000_000L)
+        val made = mutableListOf<String>()
+        t.titles.forEach { title ->
+            v = addText(0L, length, title.style().toString())
+            val id = v.createdId
+            if (id.isNotEmpty()) {
+                made += id
+                v = apply(JSONObject().put("op", "setClipTransform").put("clipId", id).put("offsetX", title.x).put("offsetY", title.y).put("scale", 1.0).put("rotation", 0.0).toString(), null)
+            }
+        }
+        // remembered on the collage, so the next template replaces them
+        if (made.isNotEmpty()) v = apply(JSONObject().put("op", "setTimelineExtra").put("key", COLLAGE_KEY).put("value", JSONObject(extra(COLLAGE_KEY)).put("titles", JSONArray(made))).toString(), null)
+        v
     }
 }
 

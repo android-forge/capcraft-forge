@@ -25,6 +25,9 @@ dated, as the licence asks; `#` numbers are the original project's.
   halftone page), Neon (glowing tubes over a retro-wave grid), Scrapbook (torn paper and washi tape on kraft), Bento
   (one big tile and rounded small ones on a soft colour wash) and Stamps (perforated stamps on an airmail envelope).
   The Frames tab shows each frame's own artwork.
+- Collage templates, the first tab on the collage screen: Weekend dump, Minimal, Moodboard, Dreamy, Memories, Travel
+  diary, Postcard, Night out, Summer, Wow, Birthday, Us, Film roll and Before / after (for two pictures). Each sets
+  the frame or grid, borders, background and shape, and adds titles to type over; choosing another replaces them.
 - README: install and update through Obtainium.
 
 ## 0.0.9 (28 November 2026)
