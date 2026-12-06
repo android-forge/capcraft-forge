@@ -172,12 +172,23 @@ fun EditorScreen(path: String, incoming: List<Uri>, then: String? = null, close:
             TopBar(vm = vm, onClose = ::leave, onExport = ::export)
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (!vm.fullscreen) Preview(vm, Modifier.fillMaxSize())
-                // pinch and drag a picture in its space
-                io.github.artcraftandroid.capcraft.ui.editor.panels.CollageAdjust(vm, Modifier.fillMaxSize())
+                // pinch and drag a picture in its space; out of the way while a text or sticker is picked
+                val pictures = remember(vm.timeline?.revision) { vm.session?.collage()?.ids?.toSet().orEmpty() }
+                if (vm.selected == null || vm.selected in pictures) {
+                    io.github.artcraftandroid.capcraft.ui.editor.panels.CollageAdjust(vm, Modifier.fillMaxSize())
+                }
             }
             Column(Modifier.fillMaxWidth().background(Palette.Timeline).navigationBarsPadding().padding(top = 10.dp, bottom = 6.dp)) {
                 io.github.artcraftandroid.capcraft.ui.editor.panels.CollageTools(vm)
-                NoTimelineFoot(vm) { vm.collageScreen = false }
+                NoTimelineFoot(vm, onTimeline = { vm.collageScreen = false }) {
+                    // a caption or a sticker without the timeline
+                    androidx.compose.material3.IconButton({ vm.panel = Panel.Text(null) }) {
+                        androidx.compose.material3.Icon(io.github.artcraftandroid.capcraft.ui.LucideIcons.Type, contentDescription = "Add text", tint = Palette.Text)
+                    }
+                    androidx.compose.material3.IconButton({ vm.panel = Panel.Stickers }) {
+                        androidx.compose.material3.Icon(io.github.artcraftandroid.capcraft.ui.LucideIcons.Sticker, contentDescription = "Stickers", tint = Palette.Text)
+                    }
+                }
             }
         } else Column(Modifier.fillMaxSize().statusBarsPadding()) {
             TopBar(vm = vm, onClose = ::leave, onExport = ::export)
@@ -208,7 +219,7 @@ fun EditorScreen(path: String, incoming: List<Uri>, then: String? = null, close:
                 }
             }
             Column(Modifier.fillMaxWidth().background(Palette.Timeline).navigationBarsPadding()) {
-                if (vm.photoScreen) NoTimelineFoot(vm) { vm.photoScreen = false }
+                if (vm.photoScreen) NoTimelineFoot(vm, onTimeline = { vm.photoScreen = false })
                 Dock(vm)
             }
         }
@@ -228,7 +239,7 @@ fun EditorScreen(path: String, incoming: List<Uri>, then: String? = null, close:
 
 /** Undo, redo and "Edit in timeline" for the screens without a timeline (collage, photo): the play bar that has them is the timeline's. */
 @Composable
-private fun NoTimelineFoot(vm: EditorViewModel, onTimeline: () -> Unit) {
+private fun NoTimelineFoot(vm: EditorViewModel, onTimeline: () -> Unit, more: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         androidx.compose.material3.IconButton({ vm.step(back = true) }) {
             androidx.compose.material3.Icon(io.github.artcraftandroid.capcraft.ui.LucideIcons.Undo2, contentDescription = "Undo", tint = Palette.Text)
@@ -236,6 +247,7 @@ private fun NoTimelineFoot(vm: EditorViewModel, onTimeline: () -> Unit) {
         androidx.compose.material3.IconButton({ vm.step(back = false) }) {
             androidx.compose.material3.Icon(io.github.artcraftandroid.capcraft.ui.LucideIcons.Redo2, contentDescription = "Redo", tint = Palette.Text)
         }
+        more()
         androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
         // music, text or animation: the whole editor, a tap away
         Text(

@@ -1,5 +1,6 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.editor.insideBox
 import io.github.artcraftandroid.capcraft.ui.common.Pill
 import io.github.artcraftandroid.capcraft.ui.common.Swatches
 import androidx.compose.foundation.Canvas
@@ -80,6 +81,8 @@ internal data class Collage(
     val style: String = "",
     /** Each picture's zoom in its space and where its middle is moved to, by clip id. */
     val adjust: Map<String, Triple<Float, Float, Float>> = emptyMap(),
+    /** The layout's cells after its dividers were dragged; null for the layout as drawn. */
+    val cells: List<Cell>? = null,
 )
 
 /** The frame shapes a collage can take, as the canvas sizes they set. */
@@ -149,14 +152,72 @@ internal fun MobileSession.collage(): Collage? {
                 Triple(v?.optDouble(0, 1.0)?.toFloat() ?: 1f, v?.optDouble(1, 0.0)?.toFloat() ?: 0f, v?.optDouble(2, 0.0)?.toFloat() ?: 0f)
             }
         }.orEmpty(),
+        kept.optJSONArray("cells")?.let { a ->
+            (0 until a.length()).mapNotNull { i -> a.optJSONArray(i)?.let { v -> Cell(v.optDouble(0).toFloat(), v.optDouble(1).toFloat(), v.optDouble(2).toFloat(), v.optDouble(3).toFloat()) } }
+        },
     )
+}
+
+/** [c]'s grid cells before the gaps: its dragged ones if they fit its pictures, else its layout's. */
+internal fun baseCells(c: Collage): List<Cell>? =
+    c.cells?.takeIf { it.size == c.ids.size }
+        ?: collageLayouts(c.ids.size).getOrNull(c.layout.coerceIn(0, (collageLayouts(c.ids.size).size - 1).coerceAtLeast(0)))
+
+/** A line between cells: across (up and down, at x = [at]) or along (at y = [at]); [from] to [to] is the first cell it borders, for its handle. */
+internal class Divider(val across: Boolean, val at: Float, val from: Float, val to: Float)
+
+private const val EDGE = 0.002f
+
+private fun Cell.start(across: Boolean) = if (across) x else y
+private fun Cell.length(across: Boolean) = if (across) w else h
+private fun Cell.along(across: Boolean) = if (across) y to y + h else x to x + w
+private fun Cell.resized(across: Boolean, start: Float, length: Float) =
+    if (across) Cell(start, y, length, h, rot, shape) else Cell(x, start, w, length, rot, shape)
+
+/** The lines between [cells] that can be dragged: every inside edge, once. */
+internal fun collageDividers(cells: List<Cell>): List<Divider> = listOf(true, false).flatMap { across ->
+    cells.map { it.start(across) }.filter { it > EDGE && it < 1 - EDGE }
+        .distinctBy { kotlin.math.round(it / EDGE) }
+        .mapNotNull { v ->
+            val first = cells.firstOrNull { c -> kotlin.math.abs(c.start(across) - v) < EDGE } ?: return@mapNotNull null
+            val (from, to) = first.along(across)
+            Divider(across, v, from, to)
+        }
+}
+
+/** [cells] with divider [d] moved to [to], every cell on either side kept at least a twelfth of the frame. */
+internal fun moveDivider(cells: List<Cell>, d: Divider, to: Float): List<Cell> {
+    val least = 0.08f
+    var lo = 0f
+    var hi = 1f
+    cells.forEach { c ->
+        val a = c.start(d.across)
+        val l = c.length(d.across)
+        if (kotlin.math.abs(a + l - d.at) < EDGE) lo = maxOf(lo, a + least)
+        if (kotlin.math.abs(a - d.at) < EDGE) hi = minOf(hi, a + l - least)
+    }
+    val v = to.coerceIn(lo, maxOf(lo, hi))
+    return cells.map { c ->
+        val a = c.start(d.across)
+        val l = c.length(d.across)
+        when {
+            kotlin.math.abs(a + l - d.at) < EDGE -> c.resized(d.across, a, v - a)
+            kotlin.math.abs(a - d.at) < EDGE -> c.resized(d.across, v, a + l - v)
+            else -> c
+        }
+    }
 }
 
 /** Where [c]'s pictures go on a [fw] x [fh] frame, as the collage lays them. */
 internal fun collageCells(c: Collage, fw: Int, fh: Int, styled: Boolean = c.style.isNotEmpty()): List<Cell>? =
     if (styled) styleCells(c.style, c.ids.size, fw, fh)
-    else collageLayouts(c.ids.size).getOrNull(c.layout.coerceIn(0, (collageLayouts(c.ids.size).size - 1).coerceAtLeast(0)))
-        ?.map { inset(it, c.gap, fw.toDouble(), fh.toDouble()) }
+    else baseCells(c)?.map { inset(it, c.gap, fw.toDouble(), fh.toDouble()) }
+
+/** How far in the gaps draw the grid from the frame's edge, as fractions of its width and height: a dragged line sits at `m + at * (1 - 2m)`. */
+internal fun collageMargins(c: Collage, fw: Int, fh: Int): Pair<Float, Float> {
+    val half = c.gap * minOf(fw, fh) / 2f
+    return half / fw to half / fh
+}
 
 /**
  * [cell] with its share of the gap taken off. The layout is first drawn in from the frame's edge by
@@ -269,7 +330,8 @@ internal fun MobileSession.layCollage(view0: TimelineView, c: Collage, mediaDir:
                 "value",
                 JSONObject().put("ids", JSONArray(ids)).put("layout", layout).put("gap", c.gap.toDouble())
                     .put("radius", c.radius.toDouble()).put("color", c.color).put("style", c.style)
-                    .put("adjust", JSONObject(c.adjust.mapValues { (_, v) -> JSONArray(listOf(v.first.toDouble(), v.second.toDouble(), v.third.toDouble())) })),
+                    .put("adjust", JSONObject(c.adjust.mapValues { (_, v) -> JSONArray(listOf(v.first.toDouble(), v.second.toDouble(), v.third.toDouble())) }))
+                    .apply { c.cells?.let { cs -> put("cells", JSONArray(cs.map { JSONArray(listOf(it.x.toDouble(), it.y.toDouble(), it.w.toDouble(), it.h.toDouble())) })) } },
             ),
     )
     return apply(JSONObject().put("op", "batch").put("commands", batch).toString(), gesture)
@@ -303,9 +365,21 @@ fun CollageTools(vm: EditorViewModel) {
     val layouts = collageLayouts(kept.ids.size)
     val media = java.io.File(vm.path, "media")
     fun lay(next: Collage) = vm.edit { layCollage(view(), next, media, collageGesture()).also { endGesture() } }
+    // a picture tapped on the collage shows its zoom, which is on the Layout tab
+    androidx.compose.runtime.LaunchedEffect(CollagePick.id) { if (CollagePick.id != null) tab = 0 }
+    /** The frame's background set after the pictures are laid, which would otherwise put the frame's or gap colour's back. */
+    fun ground(json: JSONObject, next: Collage = kept.copy(style = "")) = vm.edit {
+        val g = collageGesture()
+        layCollage(view(), next, media, g)
+        val set = JSONArray()
+            .put(JSONObject().put("op", "setTimelineExtra").put("key", "capcraftBackground").put("value", json))
+            .put(JSONObject().put("op", "setTimelineExtra").put("key", "capcraftBackgrounds").put("value", JSONObject.NULL))
+        apply(JSONObject().put("op", "batch").put("commands", set).toString(), g).also { endGesture() }
+    }
+    val frameName = COLLAGE_STYLES.firstOrNull { it.id == kept.style }?.name
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Layout", "Frames", "Borders", "Size").forEachIndexed { i, name -> Pill(name, tab == i) { tab = i } }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Layout", "Frames", "Borders", "Background", "Size").forEachIndexed { i, name -> Pill(name, tab == i) { tab = i } }
         }
         when (tab) {
             0 -> Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
@@ -318,7 +392,7 @@ fun CollageTools(vm: EditorViewModel) {
                                 // the picture off and the rest re-laid, one step
                                 val g = collageGesture()
                                 val gone = apply(JSONObject().put("op", "removeClips").put("clipIds", JSONArray(listOf(last))).put("ripple", false).toString(), g)
-                                layCollage(gone, kept.copy(ids = kept.ids.dropLast(1), layout = 0, adjust = kept.adjust - last), media, g).also { endGesture() }
+                                layCollage(gone, kept.copy(ids = kept.ids.dropLast(1), layout = 0, adjust = kept.adjust - last, cells = null), media, g).also { endGesture() }
                             }
                         } else vm.message = "A collage keeps at least two pictures"
                     }
@@ -336,13 +410,15 @@ fun CollageTools(vm: EditorViewModel) {
                                 val added = apply(
                                     JSONObject().put("op", "addClip").put("mediaId", picked.id).put("trackId", lane.createdId).put("start", 0.0).put("ripple", false).toString(), g,
                                 )
-                                layCollage(added, kept.copy(ids = kept.ids + added.createdId, layout = 0), media, g).also { endGesture() }
+                                layCollage(added, kept.copy(ids = kept.ids + added.createdId, layout = 0, cells = null), media, g).also { endGesture() }
                             }
                         }
                     }
                     Box(Modifier.weight(1f))
                     // the current layout as a map: two taps swap two pictures
-                    CellMap(layouts.getOrNull(kept.layout) ?: layouts.first(), swapFrom) { i ->
+                    // the cells as the picture has them: a frame's own, or the grid's after any dragging
+                    val t = vm.timeline
+                    CellMap((t?.let { collageCells(kept, it.width.toInt(), it.height.toInt()) }) ?: layouts.first(), swapFrom) { i ->
                         val from = swapFrom
                         if (from == null) swapFrom = i
                         else {
@@ -372,7 +448,7 @@ fun CollageTools(vm: EditorViewModel) {
                 Text("Tap a picture to zoom it with a slider, or pinch it; drag to move it, double-tap to reset", style = Type.Small.copy(color = Palette.TextSecondary, fontSize = 12.sp), modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp))
                 if (swapFrom != null) Text("Tap another cell to swap", style = Type.Small.copy(color = Palette.TextSecondary), modifier = Modifier.padding(horizontal = 12.dp))
                 LazyRow(Modifier.fillMaxWidth().padding(top = 8.dp), contentPadding = PaddingValues(horizontal = 10.dp)) {
-                    items(layouts.size) { i -> LayoutTile(layouts[i], kept.style.isEmpty() && i == kept.layout) { lay(kept.copy(layout = i, style = "")) } }
+                    items(layouts.size) { i -> LayoutTile(layouts[i], kept.style.isEmpty() && i == kept.layout) { lay(kept.copy(layout = i, style = "", cells = null)) } }
                 }
             }
             1 -> Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -384,9 +460,37 @@ fun CollageTools(vm: EditorViewModel) {
                 }
             }
             2 -> Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                ValueSlider(kept.gap * 1000f, 0f..60f, { "%.0f".format(it) }, { v -> lay(kept.copy(gap = v / 1000f)) }, { vm.endGesture() }, title = "Width")
-                ValueSlider(kept.radius * 100f, 0f..100f, { "%.0f".format(it) }, { v -> lay(kept.copy(radius = v / 100f)) }, { vm.endGesture() }, title = "Radius")
-                Box(Modifier.padding(horizontal = 12.dp)) { Swatches("Colour", kept.color) { lay(kept.copy(color = it)) } }
+                // one drag of a slider is one undo step
+                var g by remember { mutableStateOf(collageGesture()) }
+                fun live(next: Collage) = vm.edit { layCollage(view(), next.copy(style = ""), media, g) }
+                fun done() {
+                    vm.endGesture()
+                    g = collageGesture()
+                }
+                if (frameName != null) Note("Borders shape the grid layouts: changing one leaves the $frameName frame")
+                ValueSlider(kept.gap * 1000f, 0f..60f, { "%.0f".format(it) }, { v -> live(kept.copy(gap = v / 1000f)) }, { done() }, title = "Width")
+                ValueSlider(kept.radius * 100f, 0f..100f, { "%.0f".format(it) }, { v -> live(kept.copy(radius = v / 100f)) }, { done() }, title = "Radius")
+            }
+            3 -> Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                val now = remember(vm.timeline?.revision) { runCatching { JSONObject(vm.session?.background().orEmpty()) }.getOrNull() }
+                val kind = now?.optString("kind").takeIf { kept.style.isEmpty() }
+                if (frameName != null) Note("The $frameName frame draws its own background: choosing one here leaves the frame")
+                Box(Modifier.padding(horizontal = 12.dp)) {
+                    Swatches("Colour", if (kind == "color") now?.optString("color").orEmpty() else "") { hex ->
+                        ground(JSONObject().put("kind", "color").put("color", hex), kept.copy(color = hex, style = ""))
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // the first picture, filling the frame and softened, behind the gaps
+                    Pill("Blur", kind == "blur") { ground(JSONObject().put("kind", "blur").put("level", 3)) }
+                    Pill("Photo", kind == "image") {
+                        MediaPick.open(MediaKinds.IMAGE, multiple = false) { uris ->
+                            val uri = uris.firstOrNull() ?: return@open
+                            if (kept.style.isNotEmpty()) lay(kept.copy(style = ""))
+                            vm.setBackgroundImage(uri, null)
+                        }
+                    }
+                }
             }
             else -> Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val t = vm.timeline
@@ -404,6 +508,11 @@ fun CollageTools(vm: EditorViewModel) {
         }
     }
 }
+
+/** A line of help above a tab's controls. */
+@Composable
+private fun Note(text: String) =
+    Text(text, style = Type.Small.copy(color = Palette.TextSecondary, fontSize = 12.sp), modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
 
 /** A frame drawn small: its cells in their shapes on a swatch of its ground. */
 @Composable
@@ -476,8 +585,42 @@ private fun LayoutTile(cells: List<Cell>, selected: Boolean, onClick: () -> Unit
 fun CollageAdjust(vm: EditorViewModel, modifier: Modifier) {
     val kept by androidx.compose.runtime.rememberUpdatedState(remember(vm.timeline?.revision) { vm.session?.collage() })
     val media = remember { java.io.File(vm.path, "media") }
+    // text and stickers over the collage, so a tap on one goes to it rather than to the picture under it
+    val boxes by androidx.compose.runtime.produceState(emptyList<io.github.artcraftandroid.capcraft.core.ClipBox>(), vm.session, vm.timeline?.revision, vm.playhead) {
+        val s = vm.session
+        value = if (s == null) emptyList() else kotlinx.coroutines.withContext(io.github.artcraftandroid.capcraft.engine.Threads.commands) {
+            runCatching { s.clipBoxes(vm.playhead) }.getOrDefault(emptyList())
+        }
+    }
+    val currentBoxes by androidx.compose.runtime.rememberUpdatedState(boxes)
+    /** Where divider [d]'s handle sits on frame [f]. */
+    fun handle(d: Divider, f: androidx.compose.ui.geometry.Rect, m: Pair<Float, Float>): Offset {
+        val (mx, my) = m
+        val mid = (d.from + d.to) / 2
+        return if (d.across) Offset(f.left + (mx + d.at * (1 - 2 * mx)) * f.width, f.top + (my + mid * (1 - 2 * my)) * f.height)
+        else Offset(f.left + (mx + mid * (1 - 2 * mx)) * f.width, f.top + (my + d.at * (1 - 2 * my)) * f.height)
+    }
     Box(
         modifier.drawBehind {
+            // the grid's lines, each with a handle to drag
+            run {
+                val c = kept ?: return@run
+                val t = vm.timeline ?: return@run
+                if (c.style.isNotEmpty()) return@run
+                val fa = t.width.toFloat() / t.height.toFloat()
+                val (w, h) = if (size.width / size.height > fa) size.height * fa to size.height else size.width to size.width / fa
+                val f = androidx.compose.ui.geometry.Rect(Offset((size.width - w) / 2, (size.height - h) / 2), Size(w, h))
+                val m = collageMargins(c, t.width.toInt(), t.height.toInt())
+                val long = 22.dp.toPx()
+                val thin = 6.dp.toPx()
+                collageDividers(baseCells(c) ?: return@run).forEach { d ->
+                    val at = handle(d, f, m)
+                    val box = if (d.across) Size(thin, long) else Size(long, thin)
+                    val corner = androidx.compose.ui.geometry.CornerRadius(thin / 2)
+                    drawRoundRect(Color.White, Offset(at.x - box.width / 2, at.y - box.height / 2), box, corner)
+                    drawRoundRect(Color(0x99000000), Offset(at.x - box.width / 2, at.y - box.height / 2), box, corner, style = Stroke(1.dp.toPx()))
+                }
+            }
             // the picked picture outlined, so it is clear which the slider moves
             val c = kept ?: return@drawBehind
             val t = vm.timeline ?: return@drawBehind
@@ -508,6 +651,42 @@ fun CollageAdjust(vm: EditorViewModel, modifier: Modifier) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 val c0 = kept ?: return@awaitEachGesture
+                val f0 = frame() ?: return@awaitEachGesture
+                // a text or sticker under the finger: picked, so the preview's own handles move it
+                currentBoxes.firstOrNull { it.clipId !in c0.ids && insideBox(it, down.position - f0.topLeft, f0.width, f0.height) }?.let {
+                    vm.select(it.clipId)
+                    return@awaitEachGesture
+                }
+                // a grid line's handle: dragged, the cells either side grown and shrunk as one step
+                val t0 = vm.timeline
+                val base = baseCells(c0)
+                if (c0.style.isEmpty() && t0 != null && base != null) {
+                    val m = collageMargins(c0, t0.width.toInt(), t0.height.toInt())
+                    val grab = collageDividers(base).firstOrNull { (handle(it, f0, m) - down.position).getDistance() <= 24.dp.toPx() }
+                    if (grab != null) {
+                        down.consume()
+                        val span = if (grab.across) f0.width * (1 - 2 * m.first) else f0.height * (1 - 2 * m.second)
+                        val g = collageGesture()
+                        var moved = base
+                        var sent = 0L
+                        while (true) {
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            val by = (if (grab.across) change.position.x - down.position.x else change.position.y - down.position.y) / span.coerceAtLeast(1f)
+                            moved = moveDivider(base, grab, grab.at + by)
+                            change.consume()
+                            val now = System.currentTimeMillis()
+                            if (now - sent > 60) {
+                                sent = now
+                                val next = c0.copy(cells = moved)
+                                vm.edit { layCollage(view(), next, media, g) }
+                            }
+                        }
+                        val next = c0.copy(cells = moved)
+                        vm.edit { layCollage(view(), next, media, g).also { endGesture() } }
+                        return@awaitEachGesture
+                    }
+                }
                 val (index, rect) = cellAt(down.position) ?: return@awaitEachGesture
                 val id = c0.ids.getOrNull(index) ?: return@awaitEachGesture
                 var (zoom, ox, oy) = c0.adjust[id] ?: Triple(1f, 0f, 0f)
@@ -529,8 +708,11 @@ fun CollageAdjust(vm: EditorViewModel, modifier: Modifier) {
                     if (z == 1f && pan == Offset.Zero) continue
                     moved = true
                     zoom = (zoom * z).coerceIn(1f, 6f)
-                    ox -= pan.x / rect.width * shownW / zoom
-                    oy -= pan.y / rect.height * shownH / zoom
+                    // kept where the picture still covers its space, so a drag back moves it at once
+                    val roomX = (1 - shownW / zoom) / 2
+                    val roomY = (1 - shownH / zoom) / 2
+                    ox = (ox - pan.x / rect.width * shownW / zoom).coerceIn(-roomX, roomX)
+                    oy = (oy - pan.y / rect.height * shownH / zoom).coerceIn(-roomY, roomY)
                     event.changes.forEach { it.consume() }
                     val now = System.currentTimeMillis()
                     if (now - sent > 60) {
