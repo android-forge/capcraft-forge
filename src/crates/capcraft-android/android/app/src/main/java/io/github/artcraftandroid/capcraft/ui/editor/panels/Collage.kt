@@ -1,5 +1,6 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import androidx.compose.ui.graphics.asImageBitmap
 import io.github.artcraftandroid.capcraft.ui.editor.insideBox
 import io.github.artcraftandroid.capcraft.ui.common.Pill
 import io.github.artcraftandroid.capcraft.ui.common.Swatches
@@ -305,6 +306,7 @@ internal fun MobileSession.layCollage(view0: TimelineView, c: Collage, mediaDir:
         val mask = when (cell.shape) {
             "circle", "heart", "star" -> box.put("shape", cell.shape).put("width", 1.0).put("height", 1.0)
             "round" -> box.put("shape", "rectangle").put("width", maxOf(aspect, 1.0)).put("height", maxOf(1 / aspect, 1.0)).put("roundness", 0.45)
+            "soft" -> box.put("shape", "rectangle").put("width", maxOf(aspect, 1.0)).put("height", maxOf(1 / aspect, 1.0)).put("roundness", 0.26)
             else -> if (!styled && c.radius > 0f) {
                 box.put("shape", "rectangle").put("width", maxOf(aspect, 1.0)).put("height", maxOf(1 / aspect, 1.0)).put("roundness", c.radius.toDouble())
             } else JSONObject.NULL
@@ -514,19 +516,26 @@ fun CollageTools(vm: EditorViewModel) {
 private fun Note(text: String) =
     Text(text, style = Type.Small.copy(color = Palette.TextSecondary, fontSize = 12.sp), modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
 
-/** A frame drawn small: its cells in their shapes on a swatch of its ground. */
+/** A frame drawn small: its own artwork, with its cells as grey stand-ins for the pictures. */
 @Composable
 private fun StyleTile(style: String, n: Int, on: Boolean) {
-    val ground = mapOf("" to 0xFFFFFFFF, "film" to 0xFF111111, "prints" to 0xFFEFE6D8, "love" to 0xFFFFB3C6, "shapes" to 0xFFB7C4FC, "party" to 0xFFFFF4D6, "floral" to 0xFFEAF6EF, "classic" to 0xFFFFFFFF)
-    Canvas(Modifier.size(56.dp).clip(RoundedCornerShape(6.dp)).background(Color(ground[style] ?: 0xFFFFFFFF)).then(if (on) Modifier.background(Color.Transparent) else Modifier)) {
+    // the frame's real background, drawn small once per frame and count
+    val art = remember(style, n) {
+        if (style.isEmpty()) null
+        else android.graphics.Bitmap.createBitmap(168, 168, android.graphics.Bitmap.Config.ARGB_8888)
+            .also { drawStyleBackground(android.graphics.Canvas(it), style, n, 168, 168) }.asImageBitmap()
+    }
+    Canvas(Modifier.size(56.dp).clip(RoundedCornerShape(6.dp)).background(Color.White)) {
+        art?.let { drawImage(it, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt())) }
         val cells = if (style.isEmpty()) collageLayouts(n).first() else styleCells(style, n, 200, 200)
-        val ink = if (style == "film") Color(0xFFCCCCCC) else Color(0xFF8A8A8E)
+        val ink = Color(0xFF9AA3AD)
         cells.forEach { c ->
             val at = Offset(c.x * size.width, c.y * size.height)
             val box = Size(c.w * size.width, c.h * size.height)
             rotate(c.rot, Offset(at.x + box.width / 2, at.y + box.height / 2)) {
                 when (c.shape) {
                     "circle", "heart", "star" -> drawCircle(ink, minOf(box.width, box.height) / 2, Offset(at.x + box.width / 2, at.y + box.height / 2))
+                    "round", "soft" -> drawRoundRect(ink, at, box, androidx.compose.ui.geometry.CornerRadius(minOf(box.width, box.height) * if (c.shape == "round") 0.3f else 0.12f))
                     else -> drawRect(ink, at, box)
                 }
             }

@@ -1,6 +1,8 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
 import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
+import android.graphics.RadialGradient
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -10,6 +12,7 @@ import android.graphics.Shader
 import java.io.File
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
@@ -23,6 +26,12 @@ internal class CollageStyle(val id: String, val name: String)
 
 internal val COLLAGE_STYLES = listOf(
     CollageStyle("", "Grid"),
+    CollageStyle("pinboard", "Pinboard"),
+    CollageStyle("comic", "Comic"),
+    CollageStyle("neon", "Neon"),
+    CollageStyle("scrapbook", "Scrapbook"),
+    CollageStyle("bento", "Bento"),
+    CollageStyle("stamps", "Stamps"),
     CollageStyle("film", "Film"),
     CollageStyle("prints", "Prints"),
     CollageStyle("love", "Love"),
@@ -57,6 +66,38 @@ private fun slots(n: Int, x0: Float, y0: Float, w: Float, h: Float, fill: Float,
         if (square) { val s = minOf(bw, bh); bw = s; bh = s }
         Box(x0 + offset + c * sw + (sw - bw) / 2, y0 + r * sh + (sh - bh) / 2, bw, bh)
     }
+}
+
+/** Small turns for loose prints, one per picture in turn. */
+private val TILTS = listOf(-5f, 4f, -2f, 6f, -4f, 3f, -6f, 2f, 5f)
+
+/**
+ * A bento box: one big tile at the top left (two thirds across, two rows down) and the rest in the
+ * rows of three beside and under it, the last row's tiles shared out across it; a gap between all.
+ */
+private fun bento(n: Int, w: Float, h: Float, m: Float): List<Box> {
+    val outer = m * 0.045f
+    val g = m * 0.022f
+    // x, y, width and height as fractions of the space inside the margin
+    val rects: List<FloatArray> = when (n) {
+        1 -> listOf(floatArrayOf(0f, 0f, 1f, 1f))
+        2 -> listOf(floatArrayOf(0f, 0f, 0.62f, 1f), floatArrayOf(0.62f, 0f, 0.38f, 1f))
+        3 -> listOf(floatArrayOf(0f, 0f, 0.6f, 1f), floatArrayOf(0.6f, 0f, 0.4f, 0.5f), floatArrayOf(0.6f, 0.5f, 0.4f, 0.5f))
+        else -> {
+            val free = generateSequence(0) { it + 1 }.map { (it % 3) to (it / 3) }.filter { (c, r) -> !(c < 2 && r < 2) }.take(n - 1).toList()
+            val rows = free.last().second + 1
+            val lastRow = free.filter { it.second == rows - 1 }
+            listOf(floatArrayOf(0f, 0f, 2f / 3, 2f / rows)) + free.map { (c, r) ->
+                if (r == rows - 1 && r >= 2) {
+                    val k = lastRow.indexOf(c to r)
+                    floatArrayOf(k / lastRow.size.toFloat(), r / rows.toFloat(), 1f / lastRow.size, 1f / rows)
+                } else floatArrayOf(c / 3f, r / rows.toFloat(), 1f / 3, 1f / rows)
+            }
+        }
+    }
+    val iw = w - 2 * outer
+    val ih = h - 2 * outer
+    return rects.map { (x, y, bw, bh) -> Box(outer + x * iw + g / 2, outer + y * ih + g / 2, bw * iw - g, bh * ih - g, 0f, "soft") }
 }
 
 /** Where [style]'s [n] pictures go on a [w] x [h] frame. */
@@ -100,8 +141,43 @@ private fun boxes(style: String, n: Int, w: Float, h: Float): List<Box> {
                     slots(n - 1, pad, 2 * pad + bigH, w - 2 * pad, h - 3 * pad - bigH, 0.9f, false)
             }
         }
+        // instant prints pinned up: room at the foot of each for the print's wide edge
+        "pinboard" -> slots(n, m * 0.08f, m * 0.1f, w - m * 0.16f, h - m * 0.18f, 0.72f, false).mapIndexed { i, b ->
+            Box(b.x, b.y, b.w, b.h * 0.84f, if (n > 1) TILTS[i % TILTS.size] else -2f)
+        }
+        "comic" -> slots(n, m * 0.05f, m * 0.05f, w - m * 0.1f, h - m * 0.1f, 0.9f, false).mapIndexed { i, b ->
+            Box(b.x, b.y, b.w, b.h, if (n > 1) (if (i % 2 == 0) -1.5f else 1.5f) else 0f)
+        }
+        "neon" -> slots(n, m * 0.08f, m * 0.08f, w - m * 0.16f, h - m * 0.16f, 0.8f, false).map { Box(it.x, it.y, it.w, it.h, 0f, "soft") }
+        "scrapbook" -> slots(n, m * 0.08f, m * 0.08f, w - m * 0.16f, h - m * 0.16f, 0.74f, false).mapIndexed { i, b ->
+            Box(b.x, b.y, b.w, b.h, if (n > 1) TILTS[(i + 3) % TILTS.size] * 0.6f else 2f)
+        }
+        "bento" -> bento(n, w, h, m)
+        "stamps" -> slots(n, m * 0.1f, m * 0.1f, w - m * 0.2f, h - m * 0.2f, 0.72f, false).mapIndexed { i, b ->
+            Box(b.x, b.y, b.w, b.h, if (n > 1) TILTS[(i + 5) % TILTS.size] * 0.5f else 0f)
+        }
         else -> emptyList()
     }
+}
+
+/** A rectangle with a torn edge: its sides wander by up to [amp] every [step]. */
+private fun ragged(l: Float, t: Float, r: Float, b: Float, step: Float, amp: Float, rnd: Random): Path {
+    val p = Path()
+    p.moveTo(l, t)
+    fun side(x0: Float, y0: Float, x1: Float, y1: Float, nx: Float, ny: Float) {
+        val k = (hypot(x1 - x0, y1 - y0) / step).toInt().coerceAtLeast(1)
+        for (i in 1..k) {
+            val f = i / k.toFloat()
+            val j = if (i == k) 0f else (rnd.nextFloat() - 0.5f) * 2 * amp
+            p.lineTo(x0 + (x1 - x0) * f + nx * j, y0 + (y1 - y0) * f + ny * j)
+        }
+    }
+    side(l, t, r, t, 0f, 1f)
+    side(r, t, r, b, 1f, 0f)
+    side(r, b, l, b, 0f, 1f)
+    side(l, b, l, t, 1f, 0f)
+    p.close()
+    return p
 }
 
 /** [style]'s cells for [n] pictures on a [w] x [h] frame, in fractions of the frame. */
@@ -146,7 +222,19 @@ internal fun styleBackground(style: String, n: Int, w: Int, h: Int, media: File)
     // in use again: newest, so the clean-up below keeps it
     if (file.exists()) return file.absolutePath.also { file.setLastModified(System.currentTimeMillis()) }
     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-    val c = Canvas(bmp)
+    drawStyleBackground(Canvas(bmp), style, n, w, h)
+    file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    bmp.recycle()
+    // the newest few kept, enough for undo to find the ones it goes back to; the rest go
+    dir.listFiles { f -> f.name.endsWith(".png") }
+        ?.sortedByDescending { it.lastModified() }
+        ?.drop(KEPT_BACKGROUNDS)
+        ?.forEach { it.delete() }
+    return file.absolutePath
+}
+
+/** Draws [style]'s background for [n] pictures on a [w] x [h] canvas [c]: for the frame, and small for its preview. */
+internal fun drawStyleBackground(c: Canvas, style: String, n: Int, w: Int, h: Int) {
     val fw = w.toFloat()
     val fh = h.toFloat()
     val m = minOf(fw, fh)
@@ -236,14 +324,189 @@ internal fun styleBackground(style: String, n: Int, w: Int, h: Int, media: File)
             val line = paint(0xFFDDDDDD.toInt(), Paint.Style.STROKE, m * 0.002f)
             bs.forEach { b -> c.boxed(b, m * 0.006f, 0f, line) }
         }
+        "pinboard" -> {
+            // cork: warm brown, flecked lighter and darker
+            c.drawColor(0xFFB98A5A.toInt())
+            val flecks = listOf(paint(0x22000000), paint(0x1AFFFFFF), paint(0x14000000))
+            repeat((fw * fh / 700).toInt().coerceIn(60, 4000)) { c.drawCircle(rnd.nextFloat() * fw, rnd.nextFloat() * fh, m * (0.002f + rnd.nextFloat() * 0.004f), flecks[it % 3]) }
+            val pins = listOf(0xFFE63946, 0xFF2A9D8F, 0xFFF4A261, 0xFF457B9D, 0xFF9B5DE5).map { it.toInt() }
+            bs.forEachIndexed { i, b ->
+                val grow = m * 0.022f
+                c.save()
+                c.rotate(b.rot, b.x + b.w / 2, b.y + b.h / 2)
+                c.drawRect(b.x - grow + m * 0.008f, b.y - grow + m * 0.012f, b.x + b.w + grow + m * 0.008f, b.y + b.h + grow * 4.5f + m * 0.012f, paint(0x40000000))
+                c.drawRect(b.x - grow, b.y - grow, b.x + b.w + grow, b.y + b.h + grow * 4.5f, paint(0xFFFDFBF6.toInt()))
+                // a push pin in the print's top edge, with its shadow and shine
+                val px = b.x + b.w / 2
+                val py = b.y - grow * 0.45f
+                val pr = m * 0.016f
+                c.drawCircle(px + pr * 0.35f, py + pr * 0.45f, pr, paint(0x55000000))
+                c.drawCircle(px, py, pr, paint(pins[i % pins.size]))
+                c.drawCircle(px - pr * 0.35f, py - pr * 0.35f, pr * 0.32f, paint(0x99FFFFFF.toInt()))
+                c.restore()
+            }
+        }
+        "comic" -> {
+            c.drawColor(0xFFFFF7D6.toInt())
+            // halftone dots, growing towards the bottom right, and speed lines from the middle
+            val dot = paint(0x66FF6B6B)
+            val step = m * 0.03f
+            var y = 0f
+            var row = 0
+            while (y < fh + step) {
+                var x = if (row % 2 == 0) 0f else step / 2
+                while (x < fw + step) {
+                    val k = ((x / fw + y / fh) / 2).coerceIn(0f, 1f)
+                    c.drawCircle(x, y, step * (0.08f + 0.3f * k), dot)
+                    x += step
+                }
+                y += step
+                row++
+            }
+            val speed = paint(0x33111111, Paint.Style.STROKE, m * 0.003f)
+            repeat(48) {
+                val a = it * Math.PI / 24
+                c.drawLine(fw / 2 + (cos(a) * m * 0.2f).toFloat(), fh / 2 + (sin(a) * m * 0.2f).toFloat(), fw / 2 + (cos(a) * m * 1.2f).toFloat(), fh / 2 + (sin(a) * m * 1.2f).toFloat(), speed)
+            }
+            // panels: a drop shadow in ink, an ink outline, then a thin white edge to the picture
+            val ink = paint(0xFF111111.toInt())
+            bs.forEach { b ->
+                c.boxed(Box(b.x + m * 0.014f, b.y + m * 0.014f, b.w, b.h, b.rot), m * 0.012f, 0f, ink)
+                c.boxed(b, m * 0.012f, 0f, ink)
+                c.boxed(b, m * 0.004f, 0f, paint(0xFFFFFFFF.toInt()))
+            }
+        }
+        "neon" -> {
+            c.drawColor(0xFF0A0618.toInt())
+            val horizon = fh * 0.62f
+            // stars, a setting sun and a grid running to the horizon
+            repeat(70) { c.drawCircle(rnd.nextFloat() * fw, rnd.nextFloat() * horizon * 0.9f, m * (0.001f + rnd.nextFloat() * 0.002f), paint(0xAAFFFFFF.toInt())) }
+            val sun = paint(0)
+            sun.shader = LinearGradient(0f, horizon - m * 0.3f, 0f, horizon, 0xFFFFB703.toInt(), 0xFFFF2BD6.toInt(), Shader.TileMode.CLAMP)
+            c.save()
+            c.clipRect(0f, 0f, fw, horizon)
+            c.drawCircle(fw / 2, horizon, m * 0.3f, sun)
+            c.restore()
+            val grid = paint(0x88FF2BD6.toInt(), Paint.Style.STROKE, m * 0.003f)
+            for (i in 0..12) {
+                val t = i / 12f
+                val gy = horizon + (fh - horizon) * t * t
+                c.drawLine(0f, gy, fw, gy, grid)
+            }
+            for (i in -12..12) c.drawLine(fw / 2 + i * fw * 0.02f, horizon, fw / 2 + i * fw / 6, fh, grid)
+            // each picture ringed in a glowing tube
+            val tubes = listOf(0xFF00F5FF, 0xFFFF2BD6, 0xFF9DFF00, 0xFFFFB703).map { it.toInt() }
+            bs.forEachIndexed { i, b ->
+                val col = tubes[i % tubes.size]
+                val r = minOf(b.w, b.h) * 0.08f + m * 0.012f
+                val glow = paint(col, Paint.Style.STROKE, m * 0.02f).apply { maskFilter = BlurMaskFilter(m * 0.03f, BlurMaskFilter.Blur.NORMAL) }
+                c.boxed(b, m * 0.012f, r, glow)
+                c.boxed(b, m * 0.012f, r, paint(col, Paint.Style.STROKE, m * 0.005f))
+            }
+        }
+        "scrapbook" -> {
+            // kraft paper with its fibres
+            c.drawColor(0xFFD8BF98.toInt())
+            val fibres = listOf(paint(0x26FFFFFF, Paint.Style.STROKE, m * 0.0015f), paint(0x1A5C3D1E, Paint.Style.STROKE, m * 0.0015f))
+            repeat(420) {
+                val x = rnd.nextFloat() * fw
+                val y = rnd.nextFloat() * fh
+                val a = rnd.nextFloat() * Math.PI
+                val l = m * (0.01f + rnd.nextFloat() * 0.03f)
+                c.drawLine(x, y, x + (cos(a) * l).toFloat(), y + (sin(a) * l).toFloat(), fibres[it % 2])
+            }
+            val tapes = listOf(0xCCF7B2BD, 0xCCA0D8EF, 0xCCFFE08A, 0xCCB8E0B5).map { it.toInt() }
+            bs.forEachIndexed { i, b ->
+                val grow = m * 0.03f
+                c.save()
+                c.rotate(b.rot, b.x + b.w / 2, b.y + b.h / 2)
+                val torn = ragged(b.x - grow, b.y - grow, b.x + b.w + grow, b.y + b.h + grow, m * 0.012f, m * 0.005f, rnd)
+                c.save()
+                c.translate(m * 0.006f, m * 0.009f)
+                c.drawPath(torn, paint(0x33000000))
+                c.restore()
+                c.drawPath(torn, paint(0xFFFFFDF7.toInt()))
+                // washi tape across two corners
+                for ((k, at) in listOf(b.x - grow * 0.2f to b.y - grow * 0.2f, b.x + b.w + grow * 0.2f to b.y + b.h + grow * 0.2f).withIndex()) {
+                    c.save()
+                    c.rotate(-40f, at.first, at.second)
+                    c.drawRect(at.first - m * 0.07f, at.second - m * 0.02f, at.first + m * 0.07f, at.second + m * 0.02f, paint(tapes[(i + k) % tapes.size]))
+                    c.restore()
+                }
+                c.restore()
+            }
+        }
+        "bento" -> {
+            // a pale ground washed with three soft glows of colour
+            c.drawColor(0xFFF4F1FF.toInt())
+            listOf(Triple(0.15f, 0.2f, 0xFFFFC8DD), Triple(0.85f, 0.35f, 0xFFBDE0FE), Triple(0.45f, 0.9f, 0xFFCDEAC0)).forEach { (x, y, col) ->
+                val glow = paint(0)
+                glow.shader = RadialGradient(fw * x, fh * y, m * 0.7f, col.toInt(), 0x00FFFFFF, Shader.TileMode.CLAMP)
+                c.drawRect(0f, 0f, fw, fh, glow)
+            }
+            val rim = paint(0xCCFFFFFF.toInt())
+            bs.forEach { b -> c.boxed(b, m * 0.006f, minOf(b.w, b.h) * 0.08f + m * 0.006f, rim) }
+        }
+        "stamps" -> {
+            val ground = 0xFFF5EFE3.toInt()
+            c.drawColor(ground)
+            // an airmail envelope's red and blue edge
+            val band = m * 0.035f
+            val stripe = m * 0.05f
+            c.save()
+            c.clipPath(Path().apply {
+                fillType = Path.FillType.EVEN_ODD
+                addRect(0f, 0f, fw, fh, Path.Direction.CW)
+                addRect(band, band, fw - band, fh - band, Path.Direction.CW)
+            })
+            val inks = listOf(paint(0xFFD62828.toInt()), paint(ground), paint(0xFF1D4E89.toInt()), paint(ground))
+            var x = -fh
+            var k = 0
+            while (x < fw + fh) {
+                c.drawPath(Path().apply { moveTo(x, 0f); lineTo(x + stripe, 0f); lineTo(x + stripe - fh, fh); lineTo(x - fh, fh); close() }, inks[k % 4])
+                x += stripe
+                k++
+            }
+            c.restore()
+            // two postmarks: rings and wavy cancel lines
+            val mark = paint(0x55333344, Paint.Style.STROKE, m * 0.004f)
+            repeat(2) {
+                val cx = fw * (0.2f + rnd.nextFloat() * 0.6f)
+                val cy = fh * (0.15f + rnd.nextFloat() * 0.7f)
+                c.drawCircle(cx, cy, m * 0.09f, mark)
+                c.drawCircle(cx, cy, m * 0.065f, mark)
+                for (j in 0..3) {
+                    val wy = cy - m * 0.05f + j * m * 0.033f
+                    c.drawPath(Path().apply {
+                        moveTo(cx + m * 0.1f, wy)
+                        var wx = cx + m * 0.1f
+                        while (wx < cx + m * 0.4f) { quadTo(wx + m * 0.02f, wy - m * 0.015f, wx + m * 0.04f, wy); quadTo(wx + m * 0.06f, wy + m * 0.015f, wx + m * 0.08f, wy); wx += m * 0.08f }
+                    }, mark)
+                }
+            }
+            // stamps: white with perforated edges and a thin coloured frame
+            val frames = listOf(0xFFE07A5F, 0xFF3D405B, 0xFF81B29A, 0xFFF2CC8F).map { it.toInt() }
+            bs.forEachIndexed { i, b ->
+                val grow = m * 0.03f
+                c.save()
+                c.rotate(b.rot, b.x + b.w / 2, b.y + b.h / 2)
+                val l = b.x - grow
+                val t = b.y - grow
+                val r = b.x + b.w + grow
+                val bt = b.y + b.h + grow
+                c.drawRect(l + m * 0.006f, t + m * 0.008f, r + m * 0.006f, bt + m * 0.008f, paint(0x33000000))
+                c.drawRect(l, t, r, bt, paint(0xFFFFFFFF.toInt()))
+                val hole = m * 0.009f
+                val gap = hole * 2.6f
+                val punch = paint(ground)
+                var hx = l
+                while (hx <= r) { c.drawCircle(hx, t, hole, punch); c.drawCircle(hx, bt, hole, punch); hx += gap }
+                var hy = t
+                while (hy <= bt) { c.drawCircle(l, hy, hole, punch); c.drawCircle(r, hy, hole, punch); hy += gap }
+                c.drawRect(b.x - grow * 0.45f, b.y - grow * 0.45f, b.x + b.w + grow * 0.45f, b.y + b.h + grow * 0.45f, paint(frames[i % frames.size], Paint.Style.STROKE, m * 0.004f))
+                c.restore()
+            }
+        }
         else -> c.drawColor(0xFFFFFFFF.toInt())
     }
-    file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    bmp.recycle()
-    // the newest few kept, enough for undo to find the ones it goes back to; the rest go
-    dir.listFiles { f -> f.name.endsWith(".png") }
-        ?.sortedByDescending { it.lastModified() }
-        ?.drop(KEPT_BACKGROUNDS)
-        ?.forEach { it.delete() }
-    return file.absolutePath
 }

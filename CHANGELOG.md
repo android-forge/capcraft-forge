@@ -21,6 +21,10 @@ dated, as the licence asks; `#` numbers are the original project's.
 - Collage fixes: one drag of a Width or Radius slider is one undo step (it was one per tick); Borders and Background
   say when they replace a frame, and now work after one was chosen; the swap map shows the frame's own cells; a
   picture dragged past its edge moves back at once; tapping a picture on another tab shows its zoom.
+- Six new collage frames, drawn in the app: Pinboard (instant prints pinned to cork), Comic (inked panels on a
+  halftone page), Neon (glowing tubes over a retro-wave grid), Scrapbook (torn paper and washi tape on kraft), Bento
+  (one big tile and rounded small ones on a soft colour wash) and Stamps (perforated stamps on an airmail envelope).
+  The Frames tab shows each frame's own artwork.
 - README: install and update through Obtainium.
 
 ## 0.0.9 (28 November 2026)
