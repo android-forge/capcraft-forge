@@ -3,7 +3,7 @@
 CapCraft Forge is modified from CapCraft for Android at `31b4109` (4 November 2026, after v0.0.4-beta). Each change is
 dated, as the licence asks; `#` numbers are the original project's.
 
-## Unreleased
+## 0.0.10 (11 December 2026)
 
 ### 6 December 2026
 - Open a video or photo in Forge from another app: it's in "Open with" and in a gallery's "Edit in" list, and starts a
