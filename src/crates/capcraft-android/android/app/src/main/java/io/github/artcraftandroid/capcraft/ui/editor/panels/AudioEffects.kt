@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -110,7 +112,7 @@ fun AudioEffectsPanel(vm: EditorViewModel) {
                     modifier = Modifier.clickable { query = ""; searching = false }.padding(horizontal = 10.dp, vertical = 8.dp),
                 )
             } else {
-                Box(Modifier.size(32.dp).clickable { searching = true }, contentAlignment = Alignment.Center) {
+                Box(Modifier.minimumInteractiveComponentSize().size(32.dp).clickable(role = Role.Button) { searching = true }, contentAlignment = Alignment.Center) {
                     Glyph(LucideIcons.Search, Palette.DockText, size = 18.dp, description = "Search audio effects")
                 }
                 Box(Modifier.padding(horizontal = 10.dp).size(1.dp, 18.dp).background(Color(0xFF444444)))

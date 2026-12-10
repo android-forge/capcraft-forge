@@ -3,6 +3,31 @@
 CapCraft Forge is modified from CapCraft for Android at `31b4109` (4 November 2026, after v0.0.4-beta). Each change is
 dated, as the licence asks; `#` numbers are the original project's.
 
+## 0.0.10 (11 December 2026)
+
+### 6 December 2026
+- Open a video or photo in Forge from another app: it's in "Open with" and in a gallery's "Edit in" list, and starts a
+  new project with it, as sharing to Forge already did.
+- If Forge closes unexpectedly, the next launch shows what went wrong, with "Copy and report" (copies it and opens the
+  project's Q&A on GitHub) or "Dismiss". Nothing is sent unless you choose to.
+- Every panel's chips are now one shared chip: the same size, colours, touch area and screen-reader roles throughout.
+- Editing a photo shows the picture and the tools, with no play bar or timeline; "Edit in timeline" brings them
+  back for music, text timing or animation.
+- Small icon buttons (clear search, favourites, search, play and cut a line, no colour, eyedropper) have a 48 dp tap
+  area and are read out as buttons with a name.
+- Collage: drag the lines between pictures (the small handles) to make one bigger; a Background tab with a colour,
+  a blur of the first picture or a photo of your own; Text and Stickers buttons on the collage screen, and a tap on a
+  text or sticker there picks it so it can be moved.
+- Collage fixes: one drag of a Width or Radius slider is one undo step (it was one per tick); Borders and Background
+  say when they replace a frame, and now work after one was chosen; the swap map shows the frame's own cells; a
+  picture dragged past its edge moves back at once; tapping a picture on another tab shows its zoom.
+- Collage templates, the first tab on the collage screen, in a quiet editorial style drawn in the app: Editorial,
+  Gallery, Glass, Cover, Lookbook, Spread, Swiss, Cinema and Orbit. Each sets the look, the shape and titles to type
+  over; choosing another replaces them. They replace the earlier frames (Film, Prints, Love and the rest).
+- Collage shapes work again: rounded corners (Borders > Radius) and circles were being dropped since the Concat 0.2.13
+  engine, which reads a list of masks.
+- README: install and update through Obtainium.
+
 ## 0.0.9 (28 November 2026)
 
 ### 28 November 2026

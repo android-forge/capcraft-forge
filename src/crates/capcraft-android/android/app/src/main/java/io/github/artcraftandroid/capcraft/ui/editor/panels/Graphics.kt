@@ -1,5 +1,6 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.common.Pill
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -336,13 +337,6 @@ fun GraphicsPanel(vm: EditorViewModel, first: String) {
     }
 }
 
-@Composable
-private fun Pill(label: String, on: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier.height(34.dp).clip(RoundedCornerShape(17.dp)).background(if (on) Palette.Accent else Color(0xFF3A3A3A)).clickable(onClick = onClick).padding(horizontal = 13.dp),
-        contentAlignment = Alignment.Center,
-    ) { Text(label, style = Type.Small.copy(fontSize = 13.sp, color = if (on) Palette.OnAccent else Palette.Text)) }
-}
 
 private fun tenths(us: Long): String = "%d:%04.1f".format(us / 60_000_000, us % 60_000_000 / 1e6)
 

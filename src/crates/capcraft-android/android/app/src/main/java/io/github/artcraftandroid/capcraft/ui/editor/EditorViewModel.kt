@@ -1,5 +1,6 @@
 package io.github.artcraftandroid.capcraft.ui.editor
 
+import io.github.artcraftandroid.capcraft.ui.editor.panels.collage
 import android.app.Application
 import android.net.Uri
 import androidx.compose.runtime.getValue
@@ -221,6 +222,8 @@ class EditorViewModel(app: Application, val path: String) : AndroidViewModel(app
             // a photo project opened again exports a picture, as it did when it was made
             if (java.io.File(path, PHOTO_MARK).exists()) {
                 photoTab = true
+                // a collage has its own screen; one photo has no use for a timeline
+                photoScreen = withContext(Threads.commands) { s.collage() } == null
                 exportPhoto = true
                 exportGif = false
             }
@@ -242,6 +245,8 @@ class EditorViewModel(app: Application, val path: String) : AndroidViewModel(app
      */
     /** The collage's own screen: the picture and the collage's tabs, with no timeline. */
     var collageScreen by mutableStateOf(false)
+    /** A photo's editor: the picture and the tools, with no play bar or timeline until asked for. */
+    var photoScreen by mutableStateOf(false)
 
     private fun startCollage(uris: List<Uri>) {
         val s = session ?: return
@@ -399,6 +404,7 @@ class EditorViewModel(app: Application, val path: String) : AndroidViewModel(app
     /** The frame shaped to the photo at the playhead, the longer side at 1920, and the export a picture. */
     private fun photoFrame() {
         markPhoto()
+        photoScreen = true
         exportPhoto = true
         exportGif = false
         mainClipAtPlayhead()?.let { c ->

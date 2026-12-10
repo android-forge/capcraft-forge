@@ -1,5 +1,6 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.common.Pill
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -177,7 +178,7 @@ fun SpeechPanel(vm: EditorViewModel, captions: Boolean, clipId: String?) {
                         "base.en" -> "English"
                         else -> m.label
                     }
-                    Chip("$label · ${mb(m.sizeBytes)}${if (m.downloaded) "" else " ↓"}", i == model) {
+                    Pill("$label · ${mb(m.sizeBytes)}${if (m.downloaded) "" else " ↓"}", i == model) {
                         model = i
                         // a voice of another model cannot read for this one
                         if (!captions && voiceList.none { it.id == voice && it.family == m.family }) voice = voiceList.firstOrNull { it.family == m.family }?.id
@@ -191,13 +192,13 @@ fun SpeechPanel(vm: EditorViewModel, captions: Boolean, clipId: String?) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // the user's own, recorded by them; only Pocket reads in one
                     if (chosen?.family == "pocket") {
-                        Chip("My voice", voice == myVoiceId()) {
+                        Pill("My voice", voice == myVoiceId()) {
                             if (hasMyVoice()) voice = myVoiceId() else vm.panel = Panel.MyVoice
                         }
-                        if (voice == myVoiceId()) Chip("Change my voice", false) { vm.panel = Panel.MyVoice }
+                        if (voice == myVoiceId()) Pill("Change my voice", false) { vm.panel = Panel.MyVoice }
                     }
                     voiceList.filter { chosen == null || it.family == chosen.family }.take(40).forEach { v ->
-                        Chip(voiceLabel(v.name), voice == v.id) { voice = v.id }
+                        Pill(voiceLabel(v.name), voice == v.id) { voice = v.id }
                     }
                 }
             }
@@ -207,7 +208,7 @@ fun SpeechPanel(vm: EditorViewModel, captions: Boolean, clipId: String?) {
                 Spacer(Modifier.height(8.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     MANNERS.forEachIndexed { i, m ->
-                        Chip(m.name, i == manner) {
+                        Pill(m.name, i == manner) {
                             manner = i
                             // a manner reads best in the voice it was made for, when that one is there
                             m.voice?.let { wanted -> voiceList.firstOrNull { it.name == wanted && it.family == chosen?.family }?.let { voice = it.id } }
@@ -308,13 +309,6 @@ private val MANNERS = listOf(
     Manner("Calm", 0.9f, 0.5f, "supertonic_f2", "[]"),
 )
 
-@Composable
-private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier.clip(RoundedCornerShape(16.dp)).background(if (selected) Palette.Text else Palette.Card).clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-    ) { Text(label, style = Type.Small.copy(color = if (selected) Palette.Black else Palette.Text)) }
-}
 
 /** A voice's name as people read it: "af_heart" is Heart (US), "bm_george" George (UK). */
 private fun voiceLabel(raw: String): String {

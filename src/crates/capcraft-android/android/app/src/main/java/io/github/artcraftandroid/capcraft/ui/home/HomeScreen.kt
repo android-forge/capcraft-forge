@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.home
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.minimumInteractiveComponentSize
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.ComponentActivity
@@ -1564,9 +1566,9 @@ private fun RenameSheet(current: String, onDismiss: () -> Unit, onDone: (String)
                     modifier = Modifier.weight(1f).focusRequester(focus),
                 )
                 if (text.text.isNotEmpty()) {
-                    Box(Modifier.size(34.dp).clickable { text = androidx.compose.ui.text.input.TextFieldValue("") }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.minimumInteractiveComponentSize().size(34.dp).clickable(role = Role.Button) { text = androidx.compose.ui.text.input.TextFieldValue("") }, contentAlignment = Alignment.Center) {
                         Box(Modifier.size(18.dp).clip(RoundedCornerShape(9.dp)).background(Home.Ring), contentAlignment = Alignment.Center) {
-                            Glyph(LucideIcons.X, Color.White, size = 12.dp)
+                            Glyph(LucideIcons.X, Color.White, size = 12.dp, description = "Clear search")
                         }
                     }
                 }

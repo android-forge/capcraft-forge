@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import io.github.artcraftandroid.capcraft.ui.common.Pill
+import io.github.artcraftandroid.capcraft.ui.common.Swatches
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -156,27 +158,7 @@ private val SUITS = mapOf(
     "shortcut-rain" to listOf("Keyboard", "Typewriter"),
 )
 
-/** What a screen reader calls a colour dot. */
-internal fun colourName(hex: String): String = when (hex.lowercase()) {
-    "#ffffff" -> "White"
-    "#000000" -> "Black"
-    "#f4e9d8" -> "Cream"
-    "#ffd60a" -> "Yellow"
-    "#ff9230" -> "Orange"
-    "#ee2222" -> "Red"
-    "#ff4fa3" -> "Pink"
-    "#7c5cff" -> "Purple"
-    "#0a84ff" -> "Blue"
-    "#34c759", "#22c55e" -> "Green"
-    "#141416", "#2e2e30" -> "Charcoal"
-    "#9ad7c4" -> "Mint"
-    else -> "Colour $hex"
-}
 
-/** Colours to pick from. */
-internal val PICK_COLOURS = listOf(
-    "#ffffff", "#f4e9d8", "#ffd60a", "#ff9230", "#ee2222", "#ff4fa3", "#7c5cff", "#0a84ff", "#34c759", "#9ad7c4", "#2e2e30", "#000000",
-)
 
 /**
  * Reel effects: the 51 talking-head effects from claude-video-effects (MIT), drawn on the clip's own frames
@@ -234,9 +216,9 @@ fun ReelFxPanel(vm: EditorViewModel) {
             } else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 list.forEachIndexed { i, e ->
                     val name = all.firstOrNull { it.name == e.optString("fx") }?.title ?: e.optString("fx")
-                    Chip("$name  ${"%.1f".format(e.optDouble("start"))}–${"%.1f".format(e.optDouble("end"))}s", chosen == i && !adding) { chosen = i; adding = false }
+                    Pill("$name  ${"%.1f".format(e.optDouble("start"))}–${"%.1f".format(e.optDouble("end"))}s", chosen == i && !adding) { chosen = i; adding = false }
                 }
-                Chip("+ Add", adding) { adding = true; chosen = null }
+                Pill("+ Add", adding) { adding = true; chosen = null }
             }
             Spacer(Modifier.height(10.dp))
             if (adding) {
@@ -330,7 +312,7 @@ fun ReelFxPanel(vm: EditorViewModel) {
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (info?.cards == true || read.any { it.key == "images" }) {
                         val context = androidx.compose.ui.platform.LocalContext.current
-                        Chip("Your images", false, choice = false) {
+                        Pill("Your images", false, choice = false) {
                             MediaPick.open(MediaKinds.IMAGE, multiple = true) { uris ->
                                 scope.launch(Threads.commands) {
                                     // copies kept in the project's own media, as any import is: they go with the project
@@ -342,7 +324,7 @@ fun ReelFxPanel(vm: EditorViewModel) {
                             }
                         }
                     }
-                    Chip("Remove", false, choice = false) {
+                    Pill("Remove", false, choice = false) {
                         if (layer) { vm.edit { delete(listOf(c.id)) }; vm.select(null); vm.panel = null } else setReelFx(vm, c.id, list.filterIndexed { j, _ -> j != i })
                         chosen = null
                     }
@@ -358,37 +340,11 @@ private fun Choices(title: String, choices: List<String>, now: String, name: (St
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = Type.Small.copy(color = Palette.TextSecondary), modifier = Modifier.width(70.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            choices.forEach { c -> Chip(name(c), c.equals(now, ignoreCase = true), choice) { onPick(c) } }
+            choices.forEach { c -> Pill(name(c), c.equals(now, ignoreCase = true), choice = choice) { onPick(c) } }
         }
     }
 }
 
-/** Colours as dots to tap; the one in use ringed. */
-@Composable
-private fun Swatches(title: String, now: String, onPick: (String) -> Unit) {
-    val all = (listOf(now.lowercase()) + PICK_COLOURS).distinct()
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = Type.Small.copy(color = Palette.TextSecondary), modifier = Modifier.width(70.dp))
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            all.forEach { hex ->
-                val color = runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(Color.White)
-                val on = hex.equals(now, ignoreCase = true)
-                Box(
-                    Modifier.minimumInteractiveComponentSize()
-                        .semantics { contentDescription = colourName(hex) }
-                        .selectable(selected = on, role = Role.RadioButton) { onPick(hex) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        Modifier.size(30.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(if (on) Palette.Accent else Color.Transparent).padding(3.dp)
-                            .clip(androidx.compose.foundation.shape.CircleShape).background(color),
-                    )
-                }
-            }
-        }
-    }
-}
 
 /** Several lines, each its own box, with add and remove; held joined by `|`. Lines with `::` get a small second box. */
 @Composable
@@ -417,7 +373,7 @@ private fun Lines(title: String, value: String, onLeave: () -> Unit, onDone: (St
             }
         }
         Row(Modifier.padding(top = 6.dp)) {
-            Chip("+ Line", false) { onDone((items + if (items.any { "::" in it }) "::" else "").joinToString("|")) }
+            Pill("+ Line", false) { onDone((items + if (items.any { "::" in it }) "::" else "").joinToString("|")) }
         }
     }
 }
@@ -437,17 +393,6 @@ private fun Box_(value: String, onLeave: () -> Unit, onDone: (String) -> Unit) {
     )
 }
 
-@Composable
-private fun Chip(label: String, on: Boolean, choice: Boolean = true, onClick: () -> Unit) {
-    Box(
-        Modifier.minimumInteractiveComponentSize().clip(RoundedCornerShape(16.dp)).background(if (on) Palette.Accent else Palette.DockBack)
-            .then(if (choice) Modifier.selectable(selected = on, role = Role.Button, onClick = onClick) else Modifier.clickable(role = Role.Button, onClick = onClick))
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, style = Type.Small.copy(color = if (on) Palette.OnAccent else Palette.Text, fontSize = 13.sp), maxLines = 1)
-    }
-}
 
 /** A one-line text box that hands its words over when they change. */
 @Composable
@@ -531,7 +476,7 @@ fun ReelWordsBox(vm: EditorViewModel) {
             )
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Chip("Done", true) { vm.endGesture(); ReelWords.open = false }
+                Pill("Done", true) { vm.endGesture(); ReelWords.open = false }
             }
         }
     }

@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.capcraft.ui.editor.panels
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -403,7 +405,7 @@ private fun ColumnScope.PackagesContent(vm: EditorViewModel, kind: String, targe
 /** The bookmark at the head of a shelf: the kept ones, lit while shown. */
 @Composable
 private fun KeptTab(on: Boolean, onClick: () -> Unit) {
-    Box(Modifier.padding(start = 10.dp).size(36.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.padding(start = 10.dp).minimumInteractiveComponentSize().size(36.dp).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
         Glyph(LucideIcons.Bookmark, if (on) Palette.Text else Palette.TextSecondary, size = 19.dp, description = "Favorites")
     }
 }

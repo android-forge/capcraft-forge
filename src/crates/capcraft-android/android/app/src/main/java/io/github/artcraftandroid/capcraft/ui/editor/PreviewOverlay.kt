@@ -1,5 +1,6 @@
 package io.github.artcraftandroid.capcraft.ui.editor
 
+import io.github.artcraftandroid.capcraft.ui.editor.panels.collage
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -47,7 +48,7 @@ private fun corners(b: ClipBox, w: Float, h: Float): List<Offset> {
 }
 
 /** Whether [p] lies inside box [b] (on a preview [w] by [h]). */
-private fun inside(b: ClipBox, p: Offset, w: Float, h: Float): Boolean {
+internal fun insideBox(b: ClipBox, p: Offset, w: Float, h: Float): Boolean {
     val cx = (b.cx * w).toFloat()
     val cy = (b.cy * h).toFloat()
     val r = -Math.toRadians(b.rotation)
@@ -80,13 +81,18 @@ fun PreviewOverlay(vm: EditorViewModel, modifier: Modifier) {
     /** The frame's middle lines the dragged picture is caught on, shown as guides: up and down, across. */
     var guides by remember { mutableStateOf(false to false) }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val boxes by produceState(emptyList<ClipBox>(), session, revision, playhead, playing) {
+    // on the collage screen the pictures are moved by the collage's own gestures, not framed and dragged here
+    val collageIds = remember(revision, vm.collageScreen) {
+        if (vm.collageScreen) session?.collage()?.ids?.toSet().orEmpty() else emptySet()
+    }
+    val allBoxes by produceState(emptyList<ClipBox>(), session, revision, playhead, playing) {
         if (session == null || playing) {
             value = emptyList()
             return@produceState
         }
         value = withContext(Threads.commands) { runCatching { session.clipBoxes(playhead) }.getOrDefault(emptyList()) }
     }
+    val boxes = if (collageIds.isEmpty()) allBoxes else allBoxes.filter { it.clipId !in collageIds }
     val selected = vm.selected
     // read inside the gesture, which must not restart when an edit brings new boxes
     val currentBoxes by androidx.compose.runtime.rememberUpdatedState(boxes)
@@ -209,8 +215,8 @@ fun PreviewOverlay(vm: EditorViewModel, modifier: Modifier) {
                         }
                         return@awaitEachGesture
                     }
-                    val start = boxes.firstOrNull { it.clipId == selected && inside(it, down.position, w, h) }
-                        ?: boxes.firstOrNull { inside(it, down.position, w, h) }
+                    val start = boxes.firstOrNull { it.clipId == selected && insideBox(it, down.position, w, h) }
+                        ?: boxes.firstOrNull { insideBox(it, down.position, w, h) }
                     // where the fingers have taken it, before the guides catch it
                     var raw = start
                     var moved = false
@@ -275,7 +281,7 @@ fun PreviewOverlay(vm: EditorViewModel, modifier: Modifier) {
                         vm.endGesture()
                     } else {
                         // a tap: what is under the finger, or nothing
-                        val hit = boxes.firstOrNull { inside(it, down.position, w, h) }
+                        val hit = boxes.firstOrNull { insideBox(it, down.position, w, h) }
                         if (hit == null) vm.select(null) else if (hit.clipId != vm.selected) vm.select(hit.clipId)
                     }
                     live = null
